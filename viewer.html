@@ -228,6 +228,7 @@
         <div>
           <p id="score-label" class="text-sm font-bold px-2.5 py-1 rounded-full cursor-pointer hover:opacity-80 transition-opacity inline-block" onclick="event.stopPropagation(); openKpiDetail('lengkap')" title="Klik untuk lihat indikator mana saja yang terisi" style="color:#0b1220; background:var(--brand-500)">Skor —</p>
           <p class="text-[11px] text-[color:var(--muted)] mt-1">Skala <span id="kpi-scale-label">/ 4.0</span></p>
+          <div id="kpi-prev-chip" class="mt-1.5 text-[11px] font-semibold hidden" style="color:var(--muted)"></div>
         </div>
       </div>
 
@@ -238,7 +239,7 @@
         </div>
         <div>
           <label class="text-[10px] font-bold text-[color:var(--muted)] uppercase tracking-wide">Bulan</label>
-          <div id="filter-bln-label" class="mt-1 text-sm font-bold flex items-center gap-1.5" style="color:var(--ink)"><i class="fa-solid fa-calendar-days text-[color:var(--muted)] text-xs"></i><span></span></div>
+          <select id="filter-bulan" class="filter-select"></select>
         </div>
         <div>
           <label class="text-[10px] font-bold text-[color:var(--muted)] uppercase tracking-wide">Tahun</label>
@@ -443,6 +444,7 @@ rebuildModules();
 let selectedWeek = null;
 let filterBln = MONTH_NAMES_ID[new Date().getMonth()];
 let filterTahun = String(new Date().getFullYear());
+let monthPicked = false; // true kalau user memilih bulan manual (auto-ganti bulan berhenti)
 let trendChart = null;
 let lastKpiM = null; // hasil computeKpis terakhir, dipakai modal rincian Skor KPI & Laporan Lengkap
 
@@ -1049,14 +1051,18 @@ function computeWeeklyKpiSeries(){
 
 /* ---------- Filter & kartu ---------- */
 function renderFilters(){
-  filterBln = MONTH_NAMES_ID[new Date().getMonth()];
-  const blnLabelEl = document.getElementById('filter-bln-label');
-  if(blnLabelEl) blnLabelEl.querySelector('span').textContent = filterBln;
+  if(!monthPicked) filterBln = MONTH_NAMES_ID[new Date().getMonth()];
+  const blnEl = document.getElementById('filter-bulan');
+  if(blnEl){
+    blnEl.innerHTML = MONTH_NAMES_ID.map(function(b){ return '<option value="'+b+'" '+(b===filterBln?'selected':'')+'>'+b+'</option>'; }).join('');
+    blnEl.onchange = function(){ filterBln = blnEl.value; monthPicked = true; selectedWeek = null; renderAll(); };
+  }
   const thEl = document.getElementById('filter-tahun');
-  const years = new Set([filterTahun, String(new Date().getFullYear())]);
+  const nowY = new Date().getFullYear();
+  const years = new Set([filterTahun, String(nowY), String(nowY-1)]);
   (state.participants||[]).forEach(p=>{ if(p.joinDate) years.add(yearFromDate(p.joinDate)); });
   thEl.innerHTML = [...years].filter(Boolean).sort((a,b)=>b-a).map(y=>'<option value="'+y+'" '+(y===filterTahun?'selected':'')+'>'+y+'</option>').join('');
-  thEl.onchange = function(){ filterTahun = thEl.value; renderAll(); };
+  thEl.onchange = function(){ filterTahun = thEl.value; selectedWeek = null; renderAll(); };
 
   const key = resumeMonthKeyFromFilters();
   const __aw = availableWeeks();
@@ -1783,6 +1789,35 @@ function renderAll(){
   renderKpiCards(m);
   renderTrend();
   renderKpiScore({ agenda:m.agenda, training:m.training, closing:m.closing, apply:m.apply, impact:m.impact, lengkap:m.lengkap, fltl:m.fltl, sc:m.sc });
+  renderPrevMonthChip();
+}
+
+/* ---------- Skor KPI bulan sebelumnya (historis) ---------- */
+function kpiTotalFor(bln, tahun){
+  const bakB = filterBln, bakT = filterTahun, bakW = selectedWeek, bakM = lastKpiM;
+  try{
+    filterBln = bln; filterTahun = tahun; selectedWeek = null;
+    const m = computeKpis(null);
+    const rows = computeKpiRows({ agenda:m.agenda, training:m.training, closing:m.closing, apply:m.apply, impact:m.impact, lengkap:m.lengkap, fltl:m.fltl, sc:m.sc });
+    return rows.reduce(function(a,r){ return a + r.result; }, 0);
+  } catch(e){ return null; }
+  finally{ filterBln = bakB; filterTahun = bakT; selectedWeek = bakW; lastKpiM = bakM; }
+}
+function renderPrevMonthChip(){
+  const el = document.getElementById('kpi-prev-chip');
+  if(!el) return;
+  const mi = MONTH_NAMES_ID.indexOf(filterBln);
+  if(mi < 0){ el.classList.add('hidden'); return; }
+  const py = mi === 0 ? Number(filterTahun) - 1 : Number(filterTahun);
+  const pb = MONTH_NAMES_ID[(mi + 11) % 12];
+  const prev = kpiTotalFor(pb, String(py));
+  if(prev === null){ el.classList.add('hidden'); return; }
+  const cur = parseFloat(document.getElementById('kpi-score-label').innerText) || 0;
+  const diff = Math.round((cur - prev) * 100) / 100;
+  const arrow = diff > 0 ? '▲ +' + trimNum(diff) : diff < 0 ? '▼ ' + trimNum(diff) : '• sama';
+  const col = diff > 0 ? '#15803d' : diff < 0 ? '#b91c1c' : '#64748b';
+  el.classList.remove('hidden');
+  el.innerHTML = '<i class="fa-solid fa-clock-rotate-left mr-1"></i>' + pb + ' ' + py + ': <b style="color:var(--ink)">' + trimNum(prev) + '</b> <span style="color:' + col + '">' + arrow + '</span>';
 }
 
 /* ---------- Cloud (read-only). State DIGANTI UTUH setelah dinormalisasi, seperti
@@ -1823,7 +1858,7 @@ document.getElementById('admin-link').href = new URL('./index.html', location.hr
 
 setInterval(function(){
   const nowBln = MONTH_NAMES_ID[new Date().getMonth()];
-  if(nowBln !== filterBln) renderAll();
+  if(!monthPicked && nowBln !== filterBln) renderAll();
 }, 60000);
 
 // ---- Mode Presentasi (perbesar tampilan untuk di-share saat meeting) ----
