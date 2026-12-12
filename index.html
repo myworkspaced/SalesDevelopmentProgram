@@ -1208,7 +1208,7 @@
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <div>
               <p class="text-sm font-bold">Pencapaian per KCP</p>
-              <p class="text-xs text-slate-400">Leads, booking, nominal, KPI &amp; growth dikelompokkan per KCP (dari kolom KCP di Sales Aktif). Klik baris KCP untuk melihat rincian per BM.</p>
+              <p class="text-xs text-slate-400">Leads, booking, nominal, KPI &amp; growth dikelompokkan per KCP (dari kolom KCP di Sales Aktif). Klik baris KCP untuk melihat rincian per BM; target BM bisa diubah dengan mengklik angka Target pada baris BM.</p>
             </div>
             <div class="flex flex-wrap items-end gap-2">
               <div>
@@ -3897,6 +3897,7 @@ function defaultState(){
     supportCoaching:[],
     tasklistMarketing:{ tasks:[] },
     salesAktif:[],
+    bmTargets:{},
     kpiConfig:{ indicators:{} },
     kpiWeekly:{},
     kpiWeekLocks:{}
@@ -3932,6 +3933,7 @@ function normalizeState(parsed){
   if(!parsed.tasklistMarketing || typeof parsed.tasklistMarketing!=='object' || Array.isArray(parsed.tasklistMarketing)) parsed.tasklistMarketing = { tasks:[] };
   if(!Array.isArray(parsed.tasklistMarketing.tasks)) parsed.tasklistMarketing.tasks = [];
   if(!Array.isArray(parsed.salesAktif)) parsed.salesAktif = [];
+  if(!parsed.bmTargets || typeof parsed.bmTargets!=='object' || Array.isArray(parsed.bmTargets)) parsed.bmTargets = {};
   if(!parsed.kpiConfig || typeof parsed.kpiConfig!=='object') parsed.kpiConfig = { indicators:{} };
   if(!parsed.kpiConfig.indicators || typeof parsed.kpiConfig.indicators!=='object') parsed.kpiConfig.indicators = {};
   if(!parsed.agendaRecurringSeeded){
@@ -13111,6 +13113,57 @@ function kcpAgg(rows){
   a.growthPct = a.prev>0 ? Math.round(((a.booking-a.prev)/a.prev)*1000)/10 : null;
   return a;
 }
+// Target per BM bisa diedit: disimpan per bulan di state.bmTargets[bm][yyyy-mm]. Kosong = pakai target otomatis (jumlah target tiap sales).
+var kcpBmCache = [];
+function kcpBmTargetStore(){ if(!state.bmTargets || typeof state.bmTargets!=='object' || Array.isArray(state.bmTargets)) state.bmTargets = {}; return state.bmTargets; }
+function kcpBmTarget(rows, bmKey, months){
+  const ov = kcpBmTargetStore()[bmKey] || {};
+  let target = 0, auto = 0, manual = false;
+  months.forEach((mk,i)=>{
+    const a = rows.reduce((t,r)=>t+((r.perMonth[i] && r.perMonth[i].target) || 0), 0);
+    auto += a;
+    if(ov[mk]!==undefined && ov[mk]!==null && ov[mk]!==''){ target += Number(ov[mk])||0; manual = true; }
+    else target += a;
+  });
+  return { target, auto, manual };
+}
+function kcpFinish(a){
+  a.kpi = a.target>0 ? Math.round((a.bookTgt/a.target)*1000)/10 : null;
+  return a;
+}
+function kcpEditTarget(i){
+  const b = kcpBmCache[i]; if(!b) return;
+  const td = document.getElementById('kcp-t-'+i); if(!td) return;
+  const n = Math.max(1, saPeriodeRange().months.length);
+  const cur = Math.round((b.target||0)/n);
+  td.onclick = null;
+  td.innerHTML = `<input id="kcp-edit-${i}" type="number" min="0" step="1" value="${cur}" placeholder="auto" class="field text-center" style="width:84px;padding:2px 6px" title="Target per bulan untuk BM ${escapeHtml(b.name)}. Kosongkan untuk kembali ke target otomatis."> <span class="text-[10px] text-slate-400">/bln${n>1?' ×'+n:''}</span>`;
+  const inp = document.getElementById('kcp-edit-'+i);
+  let done = false;
+  const finish = save => { if(done) return; done = true; if(save) kcpSaveTarget(i, inp.value); else renderPencapaianKcp(); };
+  inp.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); finish(true); } else if(e.key==='Escape'){ finish(false); } };
+  inp.onblur = ()=>finish(true);
+  inp.focus(); inp.select();
+}
+function kcpSaveTarget(i, val){
+  const b = kcpBmCache[i]; if(!b) return;
+  const months = saPeriodeRange().months;
+  const store = kcpBmTargetStore();
+  const v = String(val==null?'':val).trim();
+  if(v===''){
+    if(store[b.key]){ months.forEach(mk=>{ delete store[b.key][mk]; }); if(!Object.keys(store[b.key]).length) delete store[b.key]; }
+    logActivity(`Target BM ${b.name} dikembalikan ke otomatis`);
+  } else {
+    const num = Math.max(0, Math.round(Number(v.replace(',', '.'))));
+    if(isNaN(num)){ toast('Target harus berupa angka'); renderPencapaianKcp(); return; }
+    if(!store[b.key]) store[b.key] = {};
+    months.forEach(mk=>{ store[b.key][mk] = num; });
+    logActivity(`Target BM ${b.name} diubah menjadi ${num}/bulan`);
+  }
+  saveState();
+  renderPencapaianKcp();
+  toast('Target BM tersimpan');
+}
 function kcpKpiBadge(a, hasPeriode){
   if(!hasPeriode || a.kpi==null) return '<span class="badge badge-slate">-</span>';
   const w = Math.max(0, Math.min(100, a.kpi));
@@ -13152,14 +13205,24 @@ function renderPencapaianKcp(){
   const list = Object.keys(groups).map(k=>{
     const g = groups[k];
     g.agg = kcpAgg(g.rows);
-    g.bmList = Object.keys(g.bms).map(b=>({ name:g.bms[b].name, agg:kcpAgg(g.bms[b].rows) }))
-      .sort((x,y)=>y.agg.booking-x.agg.booking || x.name.localeCompare(y.name,'id'));
+    g.bmList = Object.keys(g.bms).map(b=>{
+      const agg = kcpAgg(g.bms[b].rows);
+      const t = kcpBmTarget(g.bms[b].rows, b, rg.months);
+      if(t.manual){ agg.target = t.target; agg.bookTgt = agg.booking; agg.manual = true; }
+      else agg.manual = false;
+      kcpFinish(agg);
+      return { key:b, name:g.bms[b].name, agg };
+    }).sort((x,y)=>y.agg.booking-x.agg.booking || x.name.localeCompare(y.name,'id'));
+    g.agg.target = g.bmList.reduce((t,b)=>t+b.agg.target,0);
+    g.agg.bookTgt = g.bmList.reduce((t,b)=>t+b.agg.bookTgt,0);
+    kcpFinish(g.agg);
     return g;
   }).sort((x,y)=>{
     if(x.name==='(Tanpa KCP)') return 1; if(y.name==='(Tanpa KCP)') return -1;
     return y.agg.booking-x.agg.booking || x.name.localeCompare(y.name,'id');
   });
   kcpRowsCache = list;
+  kcpBmCache = [];
 
   document.getElementById('kcp-table-head').innerHTML =
     '<th class="py-2 pr-3 font-bold">No</th><th class="py-2 pr-3 font-bold">KCP</th><th class="py-2 pr-3 font-bold text-center">BM</th>'
@@ -13178,7 +13241,9 @@ function renderPencapaianKcp(){
       <td class="py-2 pr-3 text-center mono">${hasPeriode ? a.leads : '-'}</td>
       <td class="py-2 pr-3 text-center mono font-bold" style="color:${a.booking>0?'var(--brand-600)':'#94a3b8'}">${hasPeriode ? a.booking : '-'}</td>
       <td class="py-2 pr-3 mono whitespace-nowrap">${hasPeriode && a.booking>0 ? formatRupiah(a.nominal) : '-'}</td>
-      <td class="py-2 pr-3 text-center mono">${a.target>0 ? a.target : '-'}</td>
+      ${opt.bmIdx!=null
+        ? `<td id="kcp-t-${opt.bmIdx}" class="py-2 pr-3 text-center mono whitespace-nowrap cursor-pointer" onclick="kcpEditTarget(${opt.bmIdx})" title="Klik untuk ubah target BM (per bulan)">${a.target>0 ? a.target : '-'}<i class="fa-solid fa-pen text-[9px] text-slate-300 ml-1.5"></i>${a.manual?'<span class="badge badge-amber ml-1" title="Target diubah manual. Klik lalu kosongkan untuk kembali ke otomatis.">manual</span>':''}</td>`
+        : `<td class="py-2 pr-3 text-center mono">${a.target>0 ? a.target : '-'}</td>`}
       <td class="py-2 pr-3 whitespace-nowrap">${kcpKpiBadge(a, hasPeriode)}</td>
       <td class="py-2 pr-3 whitespace-nowrap">${hasPeriode ? kcpGrowthBadge(a, hasPrev) : '-'}</td>
     </tr>`;
@@ -13187,10 +13252,16 @@ function renderPencapaianKcp(){
     const open = !!kcpOpen[g.key];
     html += rowHtml(g.name, g.agg, { no:i+1, bmCount:g.bmList.length, cls:'cursor-pointer hover:bg-slate-50', onclick:`kcpToggle(${i})`,
       icon:`<i class="fa-solid fa-chevron-${open?'down':'right'} text-slate-300 mr-2 text-[10px]"></i>` });
-    if(open) g.bmList.forEach(b=>{ html += rowHtml('BM '+b.name, b.agg, { sub:true, cls:'bg-slate-50' }); });
+    if(open) g.bmList.forEach(b=>{
+      const idx = kcpBmCache.push({ key:b.key, name:b.name, target:b.agg.target }) - 1;
+      html += rowHtml('BM '+b.name, b.agg, { sub:true, cls:'bg-slate-50', bmIdx:idx });
+    });
   });
   if(list.length>1){
     const tot = kcpAgg(all);
+    tot.target = list.reduce((t,g)=>t+g.agg.target,0);
+    tot.bookTgt = list.reduce((t,g)=>t+g.agg.bookTgt,0);
+    kcpFinish(tot);
     html += rowHtml('TOTAL', tot, { cls:'font-bold', bmCount:Object.keys(all.reduce((o,r)=>{ o[saNorm(r.s.bm)||'-']=1; return o; },{})).length });
   }
   body.innerHTML = html;
