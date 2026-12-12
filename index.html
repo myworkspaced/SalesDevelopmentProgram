@@ -440,6 +440,9 @@
       <a href="#" onclick="switchTab('pencapaian');return false" id="nav-pencapaian" class="nav-item">
         <i class="icon fa-solid fa-chart-line"></i><span>Pencapaian Bulanan</span>
       </a>
+      <a href="#" onclick="switchTab('kcp');return false" id="nav-kcp" class="nav-item">
+        <i class="icon fa-solid fa-building"></i><span>Pencapaian KCP</span>
+      </a>
 
       <div class="eyebrow px-3 mt-4 mb-2">Konten Training</div>
       <a href="#" onclick="switchTab('modules');return false" id="nav-modules" class="nav-item">
@@ -1199,6 +1202,61 @@
       </div>
 
       <!-- ================= TASKLIST MARKETING ================= -->
+      <!-- ===== PENCAPAIAN KCP ===== -->
+      <div id="tab-kcp" class="tab-hidden space-y-6">
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <div>
+              <p class="text-sm font-bold">Pencapaian per KCP</p>
+              <p class="text-xs text-slate-400">Leads, booking, nominal, KPI &amp; growth dikelompokkan per KCP (dari kolom KCP di Sales Aktif). Klik baris KCP untuk melihat rincian per BM.</p>
+            </div>
+            <div class="flex flex-wrap items-end gap-2">
+              <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase">Dari Bulan</label>
+                <select id="kcp-filter-periode" class="field" onchange="applyKcpFilter()"></select>
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase">Sampai Bulan</label>
+                <select id="kcp-filter-sampai" class="field" onchange="applyKcpFilter()"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="kcp-notice" class="hidden card p-3.5 text-[11px] text-slate-600 border-amber-200 bg-amber-50"></div>
+        <div id="kcp-range-info" class="hidden card p-3.5 text-[11px] text-slate-600"></div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-5">
+          <div class="kpi text-center">
+            <p class="text-xs font-bold text-slate-400 uppercase mb-3">Jumlah KCP</p>
+            <p id="kcp-kpi-count" class="text-4xl font-extrabold" style="color:#7c3aed">0</p>
+            <p id="kcp-kpi-count-sub" class="text-xs text-slate-400 mt-2">0 sales aktif</p>
+          </div>
+          <div class="kpi text-center">
+            <p class="text-xs font-bold text-slate-400 uppercase mb-3">Sudah Jualan</p>
+            <p id="kcp-kpi-sudah" class="text-4xl font-extrabold" style="color:#15803d">0</p>
+            <p id="kcp-kpi-sudah-sub" class="text-xs text-slate-400 mt-2">0% dari 0 sales</p>
+          </div>
+          <div class="kpi text-center">
+            <p class="text-xs font-bold text-slate-400 uppercase mb-3">Total Booking</p>
+            <p id="kcp-kpi-booking" class="text-4xl font-extrabold" style="color:#0e7c63">0</p>
+            <p id="kcp-kpi-booking-sub" class="text-xs text-slate-400 mt-2">Rp 0</p>
+          </div>
+          <div class="kpi text-center">
+            <p class="text-xs font-bold text-slate-400 uppercase mb-3">KCP Terbaik</p>
+            <p id="kcp-kpi-top" class="text-2xl font-extrabold" style="color:#0e7c63">-</p>
+            <p id="kcp-kpi-top-sub" class="text-xs text-slate-400 mt-2">booking terbanyak</p>
+          </div>
+        </div>
+        <div class="card p-5">
+          <div class="overflow-x-auto">
+            <table class="w-full text-[11px]">
+              <thead><tr id="kcp-table-head" class="text-left text-slate-400 border-b" style="border-color:var(--line)"></tr></thead>
+              <tbody id="kcp-table-body"></tbody>
+            </table>
+            <p id="kcp-empty" class="text-sm text-center text-slate-400 py-8 hidden">Belum ada data Sales Aktif. Impor dulu daftar sales di menu Sales Aktif.</p>
+          </div>
+        </div>
+      </div>
+
       <!-- ===== SALES AKTIF ===== -->
       <div id="tab-salesaktif" class="tab-hidden space-y-6">
         <div class="card p-5">
@@ -5835,6 +5893,7 @@ function switchTab(tab){
     dashboard:['Indikator','Peserta & Kelulusan'],
     resumekpi:['Indikator','Resume'],
     pencapaian:['Kinerja Sales','Pencapaian Bulanan'],
+    kcp:['Kinerja Sales','Pencapaian KCP'],
     closingskill:['Indikator','Peningkatan Skill Closing'],
     modules:['Konten Training','Modul Training'], quiz:['Penilaian','Kuis & Penilaian'],
     feedbacktl:['Indikator','Tindak Lanjut Feedback'],
@@ -5858,6 +5917,7 @@ function switchTab(tab){
     renderResumeKpi();
   }
   if(tab==='pencapaian') renderPencapaian();
+  if(tab==='kcp') renderPencapaianKcp();
   if(tab==='closingskill') renderClosingSkill();
   if(tab==='modules') renderModules();
   if(tab==='quiz') renderQuizPicker();
@@ -13024,6 +13084,147 @@ async function exportSalesAktifExcel(){
   toast('Export Excel Sales Aktif berhasil');
 }
 
+/* ===================== PENCAPAIAN PER KCP ===================== */
+// Memakai periode & perhitungan yang sama dengan Sales Aktif (saBuildRows), dikelompokkan per KCP lalu per BM.
+var kcpOpen = {};
+var kcpRowsCache = [];
+function applyKcpFilter(){
+  saFilterPeriode = document.getElementById('kcp-filter-periode').value;
+  saFilterSampai = document.getElementById('kcp-filter-sampai').value;
+  renderPencapaianKcp();
+}
+function kcpToggle(i){
+  const g = kcpRowsCache[i];
+  if(!g) return;
+  kcpOpen[g.key] = !kcpOpen[g.key];
+  renderPencapaianKcp();
+}
+function kcpAgg(rows){
+  const a = { sales:0, sudah:0, leads:0, booking:0, nominal:0, target:0, bookTgt:0, prev:0 };
+  rows.forEach(r=>{
+    a.sales++; if(r.status==='sudah') a.sudah++;
+    a.leads += r.leads; a.booking += r.booking; a.nominal += r.nominal; a.prev += (r.prevBooking||0);
+    if(r.target!=null){ a.target += r.target; a.bookTgt += r.perMonth.reduce((t,m)=>t+(m.kat?m.booking:0),0); }
+  });
+  a.kpi = a.target>0 ? Math.round((a.bookTgt/a.target)*1000)/10 : null;
+  a.pctSudah = a.sales ? Math.round((a.sudah/a.sales)*100) : 0;
+  a.growthPct = a.prev>0 ? Math.round(((a.booking-a.prev)/a.prev)*1000)/10 : null;
+  return a;
+}
+function kcpKpiBadge(a, hasPeriode){
+  if(!hasPeriode || a.kpi==null) return '<span class="badge badge-slate">-</span>';
+  const w = Math.max(0, Math.min(100, a.kpi));
+  return `<div class="flex items-center gap-2 min-w-[120px]"><div class="flex-1 h-1.5 rounded-full" style="background:var(--line)"><div class="h-1.5 rounded-full" style="width:${w}%;background:${a.kpi>=100?'#15803d':'#dc2626'}"></div></div><span class="badge ${a.kpi>=100?'badge-green':'badge-red'}" title="Booking ${a.bookTgt} dari target ${a.target}">${String(a.kpi).replace('.', ',')}%</span></div>`;
+}
+function kcpGrowthBadge(a, hasPrev){
+  if(!hasPrev) return '<span class="badge badge-slate" title="Belum ada data periode pembanding">-</span>';
+  const tip = `Booking ${a.booking} vs ${a.prev} pada periode pembanding`;
+  const pct = a.growthPct===null ? '' : ' ' + (a.growthPct>0?'+':'') + String(a.growthPct).replace('.', ',') + '%';
+  if(a.booking>a.prev) return `<span class="badge badge-green" title="${tip}"><i class="fa-solid fa-arrow-trend-up"></i>${a.growthPct===null?'Growth (baru)':'Growth'+pct}</span>`;
+  if(a.booking<a.prev) return `<span class="badge badge-red" title="${tip}"><i class="fa-solid fa-arrow-trend-down"></i>Turun${pct}</span>`;
+  return `<span class="badge badge-amber" title="${tip}"><i class="fa-solid fa-minus"></i>Stabil</span>`;
+}
+function renderPencapaianKcp(){
+  const body = document.getElementById('kcp-table-body');
+  if(!body) return;
+  // isi pilihan bulan (sinkron dengan filter Sales Aktif)
+  const opts = saPeriodOptions();
+  const rg = saPeriodeRange();
+  const monthOpts = sel => opts.map(k=>`<option value="${escapeHtml(k)}" ${k===sel?'selected':''}>${escapeHtml(gciMonthLabel(k))}</option>`).join('');
+  const empty = '<option value="">Belum ada data pencapaian</option>';
+  document.getElementById('kcp-filter-periode').innerHTML = opts.length ? monthOpts(rg.from) : empty;
+  document.getElementById('kcp-filter-sampai').innerHTML = opts.length ? monthOpts(rg.to) : empty;
+
+  const hasPeriode = rg.months.length>0;
+  const all = saBuildRows(rg);
+  const hasPrev = all.some(r=>r.growth);
+  // kelompokkan per KCP -> per BM
+  const groups = {};
+  all.forEach(r=>{
+    const name = String(r.s.kcp||'').trim() || '(Tanpa KCP)';
+    const key = saNorm(name);
+    const g = groups[key] || (groups[key] = { key, name, rows:[], bms:{} });
+    g.rows.push(r);
+    const bn = String(r.s.bm||'').trim() || '(Tanpa BM)';
+    const bk = saNorm(bn);
+    (g.bms[bk] || (g.bms[bk] = { name:bn, rows:[] })).rows.push(r);
+  });
+  const list = Object.keys(groups).map(k=>{
+    const g = groups[k];
+    g.agg = kcpAgg(g.rows);
+    g.bmList = Object.keys(g.bms).map(b=>({ name:g.bms[b].name, agg:kcpAgg(g.bms[b].rows) }))
+      .sort((x,y)=>y.agg.booking-x.agg.booking || x.name.localeCompare(y.name,'id'));
+    return g;
+  }).sort((x,y)=>{
+    if(x.name==='(Tanpa KCP)') return 1; if(y.name==='(Tanpa KCP)') return -1;
+    return y.agg.booking-x.agg.booking || x.name.localeCompare(y.name,'id');
+  });
+  kcpRowsCache = list;
+
+  document.getElementById('kcp-table-head').innerHTML =
+    '<th class="py-2 pr-3 font-bold">No</th><th class="py-2 pr-3 font-bold">KCP</th><th class="py-2 pr-3 font-bold text-center">BM</th>'
+    + '<th class="py-2 pr-3 font-bold text-center">Sales</th><th class="py-2 pr-3 font-bold text-center">Sudah Jualan</th>'
+    + '<th class="py-2 pr-3 font-bold text-center">Leads</th><th class="py-2 pr-3 font-bold text-center">Booking</th>'
+    + '<th class="py-2 pr-3 font-bold">Nominal Booking</th><th class="py-2 pr-3 font-bold text-center">Target</th>'
+    + '<th class="py-2 pr-3 font-bold">KPI</th><th class="py-2 pr-3 font-bold">Growth</th>';
+
+  document.getElementById('kcp-empty').classList.toggle('hidden', all.length>0);
+  const rowHtml = (name, a, opt)=>`<tr class="border-b align-middle ${opt.cls||''}" style="border-color:var(--line)" ${opt.onclick?`onclick="${opt.onclick}"`:''}>
+      <td class="py-2 pr-3">${opt.no||''}</td>
+      <td class="py-2 pr-3 whitespace-nowrap ${opt.sub?'pl-6 text-slate-600':'font-bold'}">${opt.icon||''}${escapeHtml(name)}</td>
+      <td class="py-2 pr-3 text-center">${opt.bmCount==null?'':opt.bmCount}</td>
+      <td class="py-2 pr-3 text-center mono">${a.sales}</td>
+      <td class="py-2 pr-3 text-center whitespace-nowrap">${hasPeriode ? `<b>${a.sudah}</b> <span class="text-slate-400">(${a.pctSudah}%)</span>` : '-'}</td>
+      <td class="py-2 pr-3 text-center mono">${hasPeriode ? a.leads : '-'}</td>
+      <td class="py-2 pr-3 text-center mono font-bold" style="color:${a.booking>0?'var(--brand-600)':'#94a3b8'}">${hasPeriode ? a.booking : '-'}</td>
+      <td class="py-2 pr-3 mono whitespace-nowrap">${hasPeriode && a.booking>0 ? formatRupiah(a.nominal) : '-'}</td>
+      <td class="py-2 pr-3 text-center mono">${a.target>0 ? a.target : '-'}</td>
+      <td class="py-2 pr-3 whitespace-nowrap">${kcpKpiBadge(a, hasPeriode)}</td>
+      <td class="py-2 pr-3 whitespace-nowrap">${hasPeriode ? kcpGrowthBadge(a, hasPrev) : '-'}</td>
+    </tr>`;
+  let html = '';
+  list.forEach((g,i)=>{
+    const open = !!kcpOpen[g.key];
+    html += rowHtml(g.name, g.agg, { no:i+1, bmCount:g.bmList.length, cls:'cursor-pointer hover:bg-slate-50', onclick:`kcpToggle(${i})`,
+      icon:`<i class="fa-solid fa-chevron-${open?'down':'right'} text-slate-300 mr-2 text-[10px]"></i>` });
+    if(open) g.bmList.forEach(b=>{ html += rowHtml('BM '+b.name, b.agg, { sub:true, cls:'bg-slate-50' }); });
+  });
+  if(list.length>1){
+    const tot = kcpAgg(all);
+    html += rowHtml('TOTAL', tot, { cls:'font-bold', bmCount:Object.keys(all.reduce((o,r)=>{ o[saNorm(r.s.bm)||'-']=1; return o; },{})).length });
+  }
+  body.innerHTML = html;
+
+  // KPI cards
+  const tot = kcpAgg(all);
+  const named = list.filter(g=>g.name!=='(Tanpa KCP)');
+  document.getElementById('kcp-kpi-count').innerText = named.length;
+  document.getElementById('kcp-kpi-count-sub').innerText = `${tot.sales} sales aktif`;
+  document.getElementById('kcp-kpi-sudah').innerText = hasPeriode ? tot.sudah : '-';
+  document.getElementById('kcp-kpi-sudah-sub').innerText = hasPeriode ? `${tot.pctSudah}% dari ${tot.sales} sales` : 'belum ada data pencapaian';
+  document.getElementById('kcp-kpi-booking').innerText = hasPeriode ? tot.booking : '-';
+  document.getElementById('kcp-kpi-booking-sub').innerText = hasPeriode ? formatRupiah(tot.nominal) : 'belum ada data pencapaian';
+  const top = named.filter(g=>g.agg.booking>0)[0];
+  document.getElementById('kcp-kpi-top').innerText = (hasPeriode && top) ? top.name : '-';
+  document.getElementById('kcp-kpi-top-sub').innerText = (hasPeriode && top) ? `${top.agg.booking} booking · ${formatRupiah(top.agg.nominal)}` : 'booking terbanyak';
+
+  const info = document.getElementById('kcp-range-info');
+  if(!hasPeriode){ info.classList.add('hidden'); info.innerHTML=''; }
+  else {
+    info.classList.remove('hidden');
+    info.innerHTML = `<i class="fa-solid fa-calendar-days mr-1"></i>Periode: <b>${escapeHtml(rg.label)}</b> (${rg.n} bulan) &middot; Pembanding growth: <b>${escapeHtml(rg.prevLabel)}</b> &middot; KPI = booking &divide; target (target mengikuti usia sales per bulan)`;
+  }
+  const notice = document.getElementById('kcp-notice');
+  const noKcp = all.length>0 && all.every(r=>!String(r.s.kcp||'').trim());
+  if(all.length && !hasPeriode){
+    notice.classList.remove('hidden');
+    notice.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Belum ada data <b>Pencapaian Bulanan</b> (Leads &amp; Booking), jadi pencapaian belum bisa dihitung. Impor dulu datanya di menu Pencapaian Bulanan.';
+  } else if(noKcp){
+    notice.classList.remove('hidden');
+    notice.innerHTML = '<i class="fa-solid fa-circle-info mr-1"></i>Kolom <b>KCP</b> di Sales Aktif masih kosong. Impor list Excel (kolom Project, Sales, SPV, BM, KCP) lewat menu Sales Aktif supaya pencapaian terkelompok per KCP.';
+  } else { notice.classList.add('hidden'); notice.innerHTML=''; }
+}
+
 function renderAll(){
   rebuildModules();
   renderDashboard();
@@ -13041,6 +13242,7 @@ function renderAll(){
   renderSupportCoaching();
   renderTasklistMarketing();
   renderSalesAktif();
+  renderPencapaianKcp();
   renderTrash();
 }
 /* ===================== AUTH (FIREBASE AUTHENTICATION) ===================== */
