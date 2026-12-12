@@ -1218,13 +1218,13 @@
               <button class="btn-ghost !text-red-600" onclick="clearSalesAktifData()"><i class="fa-solid fa-broom mr-1"></i>Bersihkan</button>
             </div>
           </div>
-          <p class="text-xs text-slate-400 mb-4">Impor mendukung format "List Sales Aktif" (kolom Nama Karyawan, Nama Pengguna, Masa Kerja, Mentor/SPV, BM, RM). Baris dengan Nama Pengguna yang sudah ada akan diperbarui otomatis. Pencapaian dihitung dari data <b>Leads &amp; Booking</b> di Pencapaian Bulanan (dicocokkan lewat Nama Pengguna). <b>Sudah Jualan</b> = minimal 1 booking di periode terpilih. Atur <b>Dari Bulan</b> &amp; <b>Sampai Bulan</b> untuk rentang periode; <b>Growth</b> membandingkan booking rentang itu dengan rentang sebelumnya yang jumlah bulannya sama.</p>
+          <p class="text-xs text-slate-400 mb-4">Impor mendukung format "List Sales Aktif" (kolom Nama Karyawan, Nama Pengguna, Masa Kerja, Mentor/SPV, BM, RM, Project). Format "Mapping Area Sales" (kolom Project, Sales, SPV, BM, KCP) juga bisa diimpor: kolom Sales dibaca sebagai Nama Pengguna. Baris dengan Nama Pengguna yang sudah ada akan diperbarui otomatis. Pencapaian dihitung dari data <b>Leads &amp; Booking</b> di Pencapaian Bulanan (dicocokkan lewat Nama Pengguna). <b>Sudah Jualan</b> = minimal 1 booking di periode terpilih. Atur <b>Dari Bulan</b> &amp; <b>Sampai Bulan</b> untuk rentang periode; <b>Growth</b> membandingkan booking rentang itu dengan rentang sebelumnya yang jumlah bulannya sama.</p>
           <div class="flex flex-wrap items-end gap-2">
             <div class="flex-1 min-w-[160px]">
               <label class="text-[10px] font-bold text-slate-400 uppercase">Cari</label>
               <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-300 text-xs"></i>
-                <input id="sa-filter-search" type="text" placeholder="Nama, username, mentor, BM, RM..." class="field pl-8" oninput="applySalesAktifFilter()">
+                <input id="sa-filter-search" type="text" placeholder="Nama, username, mentor, BM, RM, project..." class="field pl-8" oninput="applySalesAktifFilter()">
               </div>
             </div>
             <div>
@@ -1342,6 +1342,10 @@
                   <input id="sa-f-rm" type="text" list="sa-dl-rm" class="field">
                   <datalist id="sa-dl-rm"></datalist>
                 </div>
+              </div>
+              <div>
+                <label class="text-[11px] font-bold text-slate-500">Project</label>
+                <input id="sa-f-project" type="text" placeholder="mis. RN Pejambon" class="field">
               </div>
               <p class="text-[10px] text-slate-400">Nama Pengguna harus sama dengan kolom Marketing di data Pencapaian Bulanan supaya leads &amp; booking-nya terbaca.</p>
             </div>
@@ -12258,7 +12262,7 @@ async function generateAIFeedbackDetail(){
 
 /* ===================== INIT ===================== */
 /* ===================== SALES AKTIF ===================== */
-// Daftar sales aktif disimpan di state.salesAktif: { id, nama, username, masaKerja (tahun), mentor, bm, rm }.
+// Daftar sales aktif disimpan di state.salesAktif: { id, nama, username, masaKerja (tahun), mentor, bm, rm, project }.
 // Pencapaian (Leads/Booking/Nominal) TIDAK disimpan di sini — dihitung otomatis tiap render dari data
 // Pencapaian Bulanan (gciData) dengan mencocokkan Nama Pengguna sales = kolom Marketing di data GCI.
 // "Sudah Jualan" = punya minimal 1 booking pada periode (bulan) yang dipilih.
@@ -12429,7 +12433,7 @@ function saMatchesBase(r){
   }
   const q = saFilterSearch.trim().toLowerCase();
   if(q){
-    const hay = [s.nama, s.username, s.mentor, s.bm, s.rm].map(v=>String(v||'').toLowerCase()).join(' ');
+    const hay = [s.nama, s.username, s.mentor, s.bm, s.rm, s.project].map(v=>String(v||'').toLowerCase()).join(' ');
     if(!hay.includes(q)) return false;
   }
   return true;
@@ -12437,7 +12441,7 @@ function saMatchesBase(r){
 function saSortRows(rows){
   const numeric = { masaKerja:1, leads:1, booking:1, nominal:1, katOrder:1, target:1, kpiPct:1, growthSort:1 };
   const dir = saSortDir==='asc' ? 1 : -1;
-  const val = r=>({ nama:r.s.nama, username:r.s.username, masaKerja:r.s.masaKerja, mentor:r.s.mentor, bm:r.s.bm, rm:r.s.rm, leads:r.leads, booking:r.booking, nominal:r.nominal, katOrder:r.katOrder, target:r.target, kpiPct:r.kpiPct, growthSort:r.growthSort })[saSortKey];
+  const val = r=>({ nama:r.s.nama, username:r.s.username, masaKerja:r.s.masaKerja, mentor:r.s.mentor, bm:r.s.bm, rm:r.s.rm, project:r.s.project, leads:r.leads, booking:r.booking, nominal:r.nominal, katOrder:r.katOrder, target:r.target, kpiPct:r.kpiPct, growthSort:r.growthSort })[saSortKey];
   return rows.slice().sort((a,b)=>{
     let c = 0;
     if(numeric[saSortKey]){
@@ -12528,7 +12532,7 @@ function renderSalesAktif(){
     + saTh('Nama Karyawan','nama') + saTh('Username','username') + saTh('Masa Kerja (th)','masaKerja','text-center')
     + saTh('Mentor/SPV','mentor') + saTh('BM','bm') + saTh('RM','rm')
     + saTh('Leads','leads','text-center') + saTh('Booking','booking','text-center') + saTh('Nominal Booking','nominal')
-    + saTh('Kategori Usia','katOrder') + saTh('Target Booking','target','text-center') + saTh('KPI','kpiPct','text-center') + saTh('Growth','growthSort')
+    + saTh('Kategori Usia','katOrder') + saTh('Project','project') + saTh('Target Booking','target','text-center') + saTh('KPI','kpiPct','text-center') + saTh('Growth','growthSort')
     + '<th class="py-2 pr-3 font-bold whitespace-nowrap">Status</th><th class="py-2 pr-3 font-bold whitespace-nowrap">Aksi</th>';
 
   document.getElementById('sa-empty').classList.toggle('hidden', all.length>0);
@@ -12549,6 +12553,7 @@ function renderSalesAktif(){
       <td class="py-2 pr-3 text-center mono font-bold" style="color:${r.booking>0?'var(--brand-600)':'#94a3b8'}">${hasPeriode ? r.booking : '-'}</td>
       <td class="py-2 pr-3 mono whitespace-nowrap">${hasPeriode && r.booking>0 ? formatRupiah(r.nominal) : '-'}</td>
       <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(r.katLabel||'-')}</td>
+      <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(s.project||'-')}</td>
       <td class="py-2 pr-3 text-center mono">${r.target!=null ? r.target+' Booking' : '-'}</td>
       <td class="py-2 pr-3 whitespace-nowrap">${saKpiBadge(r, hasPeriode)}</td>
       <td class="py-2 pr-3 whitespace-nowrap">${hasPeriode ? saGrowthBadge(r, range) : '-'}</td>
@@ -12635,7 +12640,7 @@ function openAddSalesAktif(){
   saEditingId = null;
   document.getElementById('sa-modal-title').innerText = 'Tambah Sales Aktif';
   document.getElementById('sa-delete-btn').classList.add('hidden');
-  ['nama','username','masakerja','mentor','bm','rm'].forEach(f=>{ document.getElementById('sa-f-'+f).value = ''; });
+  ['nama','username','masakerja','mentor','bm','rm','project'].forEach(f=>{ document.getElementById('sa-f-'+f).value = ''; });
   saFillDatalists();
   document.getElementById('sa-modal').classList.remove('hidden');
 }
@@ -12652,6 +12657,7 @@ function openEditSalesAktif(id){
   document.getElementById('sa-f-mentor').value = s.mentor || '';
   document.getElementById('sa-f-bm').value = s.bm || '';
   document.getElementById('sa-f-rm').value = s.rm || '';
+  document.getElementById('sa-f-project').value = s.project || '';
   document.getElementById('sa-modal').classList.remove('hidden');
 }
 function closeSalesAktifModal(){
@@ -12670,7 +12676,8 @@ function saveSalesAktifModal(){
     masaKerja: saParseMasaKerja(document.getElementById('sa-f-masakerja').value),
     mentor: document.getElementById('sa-f-mentor').value.trim(),
     bm: document.getElementById('sa-f-bm').value.trim(),
-    rm: document.getElementById('sa-f-rm').value.trim()
+    rm: document.getElementById('sa-f-rm').value.trim(),
+    project: document.getElementById('sa-f-project').value.trim()
   };
   if(saEditingId){
     const s = saList().find(x=>x.id===saEditingId);
@@ -12732,7 +12739,7 @@ function importSalesAktifExcel(event){
       const wb = XLSX.read(data, {type:'array'});
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
-      const headerRowIdx = rows.findIndex(r=>r && r.some(c=>['nama pengguna','username'].includes(normHeaderCell(c))));
+      const headerRowIdx = rows.findIndex(r=>r && r.some(c=>['nama pengguna','username','sales'].includes(normHeaderCell(c))));
       if(headerRowIdx===-1){
         hideImportLoading();
         toast('Format Excel tidak dikenali (kolom Nama Pengguna tidak ditemukan)');
@@ -12742,11 +12749,12 @@ function importSalesAktifExcel(event){
       const headers = rows[headerRowIdx];
       const idx = {
         nama: saFindCol(headers, ['Nama Karyawan','Nama','Name']),
-        username: saFindCol(headers, ['Nama Pengguna','Username']),
+        username: saFindCol(headers, ['Nama Pengguna','Username','Sales']),
         masaKerja: saFindCol(headers, ['Masa Kerja']),
         mentor: saFindCol(headers, ['Mentor/SPV','Mentor','SPV']),
         bm: saFindCol(headers, ['BM','Branch Manager']),
-        rm: saFindCol(headers, ['RM','Regional Manager'])
+        rm: saFindCol(headers, ['RM','Regional Manager']),
+        project: saFindCol(headers, ['Project','Proyek'])
       };
       const cell = (row, i)=> (i>-1 && row[i]!==null && row[i]!==undefined) ? String(row[i]).trim() : '';
       const hadBefore = saList().length;
@@ -12775,7 +12783,8 @@ function importSalesAktifExcel(event){
         if(idx.mentor>-1) s.mentor = cell(row, idx.mentor);
         if(idx.bm>-1) s.bm = cell(row, idx.bm);
         if(idx.rm>-1) s.rm = cell(row, idx.rm);
-        ['mentor','bm','rm'].forEach(f=>{ if(s[f]===undefined) s[f] = ''; });
+        if(idx.project>-1) s.project = cell(row, idx.project);
+        ['mentor','bm','rm','project'].forEach(f=>{ if(s[f]===undefined) s[f] = ''; });
       }
       if(created+updated===0){
         hideImportLoading();
@@ -12901,15 +12910,15 @@ async function exportSalesAktifExcel(){
   wb.creator = 'SalesPro Academy';
   const ws = wb.addWorksheet('Sales Aktif', { views:[{ state:'frozen', ySplit:1, xSplit:2 }] });
 
-  // Susunan kolom: A-F identitas | Booking tiap bulan | Target tiap bulan | KPI tiap bulan | Total | Growth | Status
-  const cB = i => 7 + i;            // kolom Booking bulan ke-i
-  const cT = i => 7 + M + i;        // kolom Target bulan ke-i
-  const cK = i => 7 + 2*M + i;      // kolom KPI bulan ke-i
-  const cBT = 7 + 3*M, cTT = cBT+1, cKT = cBT+2, cG = cBT+3, cS = cBT+4;
-  const widths = [28,18,12,18,16,16].concat(mths.map(()=>14), mths.map(()=>13), mths.map(()=>11), [14,13,11,22,16]);
+  // Susunan kolom: A-G identitas (G = Project) | Booking tiap bulan | Target tiap bulan | KPI tiap bulan | Total | Growth | Status
+  const cB = i => 8 + i;            // kolom Booking bulan ke-i
+  const cT = i => 8 + M + i;        // kolom Target bulan ke-i
+  const cK = i => 8 + 2*M + i;      // kolom KPI bulan ke-i
+  const cBT = 8 + 3*M, cTT = cBT+1, cKT = cBT+2, cG = cBT+3, cS = cBT+4;
+  const widths = [28,18,12,18,16,16,24].concat(mths.map(()=>14), mths.map(()=>13), mths.map(()=>11), [14,13,11,22,16]);
   ws.columns = widths.map(w=>({width:w}));
   const labels = mths.map(gciMonthLabel);
-  const headers = ['Nama Karyawan','Nama Pengguna','Masa Kerja','Mentor/SPV','BM','RM']
+  const headers = ['Nama Karyawan','Nama Pengguna','Masa Kerja','Mentor/SPV','BM','RM','Project']
     .concat(labels.map(L=>'Booking '+L), labels.map(L=>'Target '+L), labels.map(L=>'KPI '+L),
             ['Booking Total','Target Total','KPI Total','Growth','Status Jualan']);
   const headRow = ws.addRow(headers);
@@ -12940,7 +12949,7 @@ async function exportSalesAktifExcel(){
     const growthTxt = !periode ? '' : (!r.growth ? '-' : ({growth:'Growth',turun:'Turun',stabil:'Stabil',nol:'Tanpa booking'})[r.growth] + (r.growthPct===null ? (r.growth==='growth'?' (baru)':'') : ' ' + (r.growthPct>0?'+':'') + String(r.growthPct).replace('.', ',') + '%'));
     const row = ws.addRow([
       s.nama||'', s.username||'', saFmtMasaKerja(s.masaKerja)==='-' ? '' : saFmtMasaKerja(s.masaKerja),
-      s.mentor||'', s.bm||'', s.rm||''
+      s.mentor||'', s.bm||'', s.rm||'', s.project||''
     ].concat(bookings, targets, kpis, [
       bookings.reduce((x,y)=>x+y,0), r.target==null ? '' : r.target, r.target==null ? '' : r.kpiPct/100,
       growthTxt, !periode ? '-' : (r.status==='sudah' ? 'Sudah Jualan' : 'Belum Jualan')
@@ -12972,7 +12981,7 @@ async function exportSalesAktifExcel(){
   if(periode){
     ws.addRow([]);
     const sumB = totB.reduce((x,y)=>x+y,0), sumT = totT.reduce((x,y)=>x+y,0);
-    const tot = ws.addRow(['TOTAL ('+rows.length+' sales)','','','','',''].concat(
+    const tot = ws.addRow(['TOTAL ('+rows.length+' sales)','','','','','',''].concat(
       totB, totT, totB.map((b,i)=> totT[i]>0 ? b/totT[i] : ''),
       [sumB, sumT, sumT>0 ? sumB/sumT : '']));
     tot.eachCell({includeEmpty:true}, (cell, col)=>{
