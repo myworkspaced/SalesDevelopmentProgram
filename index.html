@@ -135,6 +135,44 @@
   }
 </script>
 <style>
+
+  /* ===== Sales Leaderboard (slide style, emerald + putih) ===== */
+  .lb-wrap{ display:flex; flex-direction:column; gap:10px; }
+  .lb-podium{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .lb-pcard{ border-radius:12px; padding:14px 16px 12px; color:#fff; cursor:pointer; text-align:center; position:relative; box-shadow:0 4px 14px rgba(5,150,105,.18); transition:transform .15s; }
+  .lb-pcard:hover{ transform:translateY(-2px); }
+  .lb-pcard.r1{ background:linear-gradient(160deg,#34d399,#059669); }
+  .lb-pcard.r2{ background:linear-gradient(160deg,#10b981,#047857); }
+  .lb-pcard.r3{ background:linear-gradient(160deg,#059669,#065f46); }
+  .lb-ptitle{ font-weight:800; font-size:15px; letter-spacing:.02em; margin-bottom:10px; }
+  .lb-ptitle sup{ font-size:9px; }
+  .lb-pbody{ display:flex; align-items:center; gap:12px; text-align:left; }
+  .lb-avatar{ width:52px; height:52px; border-radius:50%; background:#fff; color:#047857; border:3px solid #fff; box-shadow:0 0 0 2px rgba(255,255,255,.35); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px; flex-shrink:0; }
+  .lb-pname{ font-weight:800; font-size:13px; line-height:1.2; word-break:break-word; }
+  .lb-pname small{ font-weight:400; opacity:.8; font-size:10px; display:block; }
+  .lb-pline{ height:1px; background:rgba(255,255,255,.7); margin:6px 0; }
+  .lb-pnom{ font-weight:800; font-size:14px; }
+  .lb-pdesc{ margin-top:10px; font-size:10.5px; font-style:italic; opacity:.92; }
+  .lb-row{ display:flex; align-items:center; gap:14px; background:#ecfdf5; border:1px solid #a7f3d0; border-left:5px solid #10b981; border-radius:12px; padding:10px 14px; cursor:pointer; transition:background .15s; }
+  .lb-row:hover{ background:#d1fae5; }
+  .lb-avatar{ overflow:hidden; padding:0; }
+  .lb-sil{ width:100%; height:100%; display:block; color:#047857; background:#d1fae5; }
+  .lb-row .lb-sil{ color:#fff; background:#10b981; }
+  .lb-pcard .lb-sil{ color:#047857; background:#ecfdf5; }
+  .lb-rank{ width:30px; height:30px; border-radius:50%; border:2px solid #059669; color:#047857; background:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; flex-shrink:0; }
+  .lb-row .lb-avatar{ width:44px; height:44px; font-size:15px; background:#059669; color:#fff; border-color:#fff; box-shadow:0 0 0 2px #10b981; }
+  .lb-rname{ min-width:150px; max-width:200px; }
+  .lb-rname b{ font-size:13px; color:#064e3b; display:block; }
+  .lb-rname small{ color:#6b7280; font-size:10px; }
+  .lb-rname .lb-rline{ height:1px; background:#6ee7b7; margin:4px 0; }
+  .lb-rname .lb-rnom{ font-weight:800; color:#047857; font-size:13px; }
+  .lb-rsep{ width:1px; align-self:stretch; background:#6ee7b7; }
+  .lb-rstats{ display:flex; gap:18px; flex-wrap:wrap; font-size:11px; color:#374151; }
+  .lb-rstats b{ display:block; font-size:14px; color:#065f46; }
+  .lb-sortbar{ display:flex; align-items:center; gap:8px; font-size:11px; color:#94a3b8; margin-bottom:10px; }
+  .lb-dirbtn{ border:1px solid var(--line); border-radius:8px; padding:3px 8px; font-size:11px; background:#fff; color:#047857; cursor:pointer; }
+  .lb-empty{ padding:16px; text-align:center; color:#94a3b8; font-size:12px; }
+  @media(max-width:700px){ .lb-podium{ grid-template-columns:1fr; } .lb-row{ flex-wrap:wrap; } .lb-rsep{ display:none; } }
   :root{
     --brand-50:#f0fdfa; --brand-100:#ccfbf1; --brand-200:#99f6e4;
     --brand-400:#2dd4bf; --brand-500:#14b8a6; --brand-600:#0d9488; --brand-700:#0f766e;
@@ -971,23 +1009,15 @@
                 <input id="gci-leaderboard-search" type="text" placeholder="Cari nama/username..." class="field !mt-0 !w-auto !py-1 !text-[11px]" oninput="renderPencapaian()">
               </div>
             </div>
-            <p class="text-[11px] text-slate-400 mb-4">Otomatis dihitung dari data Leads &amp; Booking yang sudah diimpor di Pencapaian Bulanan (per sales / marketing). Klik judul kolom untuk mengurutkan.</p>
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs">
-                <thead>
-                  <tr class="text-left text-slate-400 border-b" style="border-color:var(--line)">
-                    <th class="py-2 pr-3 font-bold">#</th>
-                    <th class="py-2 pr-3 font-bold cursor-pointer select-none hover:text-slate-700" onclick="sortLeaderboardBy('name')">Sales / Marketing <span id="sort-icon-name"></span></th>
-                    <th class="py-2 pr-3 font-bold cursor-pointer select-none hover:text-slate-700" onclick="sortLeaderboardBy('bm')">BM <span id="sort-icon-bm"></span></th>
-                    <th class="py-2 pr-3 font-bold cursor-pointer select-none hover:text-slate-700" onclick="sortLeaderboardBy('leads')">Leads <span id="sort-icon-leads"></span></th>
-                    <th class="py-2 pr-3 font-bold cursor-pointer select-none hover:text-slate-700" onclick="sortLeaderboardBy('booking')">Booking <span id="sort-icon-booking"></span></th>
-                    <th class="py-2 pr-3 font-bold cursor-pointer select-none hover:text-slate-700" onclick="sortLeaderboardBy('conversion')">Konversi <span id="sort-icon-conversion"></span></th>
-                    <th class="py-2 pr-3 font-bold cursor-pointer select-none hover:text-slate-700" onclick="sortLeaderboardBy('nominal')">Nominal Booking <span id="sort-icon-nominal"></span></th>
-                  </tr>
-                </thead>
-                <tbody id="gci-leaderboard-body"></tbody>
-              </table>
+            <p class="text-[11px] text-slate-400 mb-4">Otomatis dihitung dari data Leads &amp; Booking yang sudah diimpor di Pencapaian Bulanan (per sales / marketing). Gunakan menu Urutkan untuk mengubah urutan.</p>
+            <div class="lb-sortbar">
+              <span>Urutkan:</span>
+              <select id="lb-sort-field" class="field !mt-0 !w-auto !py-1 !text-[11px]" onchange="leaderboardSortField=this.value;leaderboardSortDir=(this.value==='name'||this.value==='bm')?'asc':'desc';renderPencapaian()">
+                <option value="booking">Booking</option><option value="nominal">Nominal Booking</option><option value="leads">Leads</option><option value="conversion">Konversi</option><option value="name">Nama</option><option value="bm">BM</option>
+              </select>
+              <button type="button" class="lb-dirbtn" onclick="leaderboardSortDir=leaderboardSortDir==='desc'?'asc':'desc';renderPencapaian()" id="lb-sort-dir" title="Balik urutan"></button>
             </div>
+            <div id="gci-leaderboard-body" class="lb-wrap"></div>
           </div>
 
           <div class="card p-5">
@@ -2752,8 +2782,72 @@ function getGciMonths(){
   gciData.forEach(r=>{ const k = gciMonthKey(r.tanggal); if(k) set.add(k); });
   return Array.from(set).sort();
 }
+/* Gabungkan nama BM yang sama (beda huruf besar/kecil atau ada angka di belakang, mis. WAHYU = wahyu34) */
+function gciBmNorm(n){ return String(n||'').trim().toLowerCase().replace(/[\s_\-.]*\d+$/,'').replace(/\s+/g,' '); }
+function gciBmBuildMap(){
+  const variants = {};
+  const add = n=>{ n=String(n||'').trim(); if(!n) return; (variants[gciBmNorm(n)] = variants[gciBmNorm(n)] || new Set()).add(n); };
+  (typeof gciData!=='undefined'?gciData:[]).forEach(r=>add(r.bm));
+  (state.participants||[]).forEach(p=>add(p.branchManager));
+  const map = {};
+  Object.entries(variants).forEach(([k,set])=>{
+    const arr=[...set];
+    const noDigit = arr.filter(x=>!/\d$/.test(x));
+    const pool = noDigit.length?noDigit:arr;
+    const upper = pool.find(x=>x===x.toUpperCase() && x!==x.toLowerCase());
+    map[k] = upper || pool[0];
+  });
+  return map;
+}
+let _gciBmMap = null;
+function gciCanonBm(n){
+  const raw = String(n||'').trim();
+  if(!raw) return n;
+  if(!_gciBmMap || !_gciBmMap[gciBmNorm(raw)]) _gciBmMap = gciBmBuildMap();
+  return _gciBmMap[gciBmNorm(raw)] || raw;
+}
+/* ===== Siluet avatar otomatis (pria / wanita) berdasarkan nama ===== */
+const LB_FEMALE_NAMES = new Set(('citra aisyah aisyah siti sri dewi nely nelly wulan rosiana rosi ratna rina rini rani rara putri puput ayu ani anis anisa annisa nisa nia nina nur nurul novi novia nova nanda lia lina lisa linda lilis lutfi maya mira meli melinda mega mila mutia mawar marini maria marlina mei mia eka eni erni evi eva fitri fiona fika fina fani fatimah fatma fitria dian dina dinda desi dewi diah dwi indah intan ika ira irma isti iin ismawati ismi jihan juli julia juwita kartika kania kiki laila laili lestari lusi mariana melati nabila nadia nadya naomi nia nita nova oktavia olivia rahma rahmi rahmawati ratih reni resti retno rika rosa rosita ruri sari sinta sintia sonia suci susi susanti syifa syafira tari tika tiara tina tuti ulfa umi vina vera vivi widya winda wati yanti yuni yulia yuli yesi yeni zahra zaskia zulfa sahwa salsa salma sabrina shinta shela sheila cindy citra clara cantika amel amelia anggi anggun apriani arum asih aulia amalia alya alifah afifah agnes bunga bella bela bunga cahya chika dhea dea della dita dewi eli elisa elsa erlina fadilah farah feby febi gita gina hana hanifah hesti hilda husna ully ulfah wahyuni wiwik yola yulianti zulaikha').split(/\s+/));
+const LB_MALE_NAMES = new Set(('rendy rendi randy andi andri andre andrian agus ahmad ahmat aji arif arip ari aldi aldo alif ali amin anto anton arga arya aziz bagas bagus bayu budi bambang beni benny bintang dani danu dedi deddy dimas doni dony dwi eko erik eric fajar farid fauzi fiko ferdi fernando fikri galih gilang gunawan hadi hamdan hari hendra hendri herman heru hasan husen idris ilham imam indra irfan iqbal iwan jaya joko johan jefri kevin khoirul krisna kurniawan lukman luki maman mamat mulyadi muhamad muhammad mohamad mohammad mukti mulyono naufal nanda nugroho nur oki omar pandu panji pras prasetyo putra rama ramadhan ramdan reza rizal rizki rizky roni rohman rudi rudy rully sandi sandy santoso satria setiawan sigit slamet sofyan sugeng suryo syahrul syamsul taufik teguh tegar topo toni tomi tri ucup usman wahyu wawan wibowo widi wildan yoga yogi yosfana yosep yusuf yudi yusril zaki zainal zulkifli afrendi dika dimas diki ega fahmi fadli fathur faisal gani gerry haikal hilmi iksan ikhsan imron irwan jamal kholid lutfi mario naufal nizar rifki rifai rafi raka rangga reno rival rully salman sahwa taufiq ujang vino wisnu yanuar zidan arifin ari ipan iplal ayu').split(/\s+/));
+/* kata yang sebenarnya ambigu: abaikan dari daftar sehingga ikut aturan lain */
+['ayu','dwi','nur','lutfi','nanda','sahwa','dian','wahyu','ari','eka'].forEach(w=>{ LB_FEMALE_NAMES.delete(w); LB_MALE_NAMES.delete(w); });
+function lbGuessGender(name, username){
+  const clean = t => String(t||'').toLowerCase().replace(/[0-9_@.\-]+/g,' ').replace(/[^a-z\s]/g,' ').trim().split(/\s+/).filter(Boolean);
+  const words = clean(name).concat(clean(username));
+  const prefM = new Set(['bapak','pak','mas','bang','kang','mr']);
+  const prefF = new Set(['ibu','bu','mba','mbak','teh','ms','mrs','nona']);
+  let f=0,m=0;
+  words.forEach((w,i)=>{
+    if(prefM.has(w)) m+=3; else if(prefF.has(w)) f+=3;
+    const weight = i===0 ? 2 : 1;                    // nama depan paling menentukan
+    if(LB_FEMALE_NAMES.has(w)) f+=weight;
+    if(LB_MALE_NAMES.has(w)) m+=weight;
+  });
+  if(f===m){                                           // fallback akhiran nama (kebiasaan nama Indonesia)
+    words.forEach(w=>{
+      if(w.length<4) return;
+      if(/(wati|yani|ningsih|astuti|lestari|sari|ani|ah|ika|ina|ita|ira|ela|ila|una)$/.test(w)) f++;
+      else if(/(anto|ianto|wan|man|din|dy|di|yo|ko|no|to|ad|if|ir|ul|us|an)$/.test(w)) m++;
+    });
+    if(f===m){ const w0=words[words.length>1?1:0]||''; if(/a$/.test(w0) && w0.length>3) f++; }
+  }
+  if(f>m) return 'f';
+  if(m>f) return 'm';
+  return 'n';
+}
+function lbAvatarSvg(g){
+  const skin = g==='f' ? 'M50 54c-11 0-20-9-20-21s9-21 20-21 20 9 20 21-9 21-20 21z' : 'M50 56c-10 0-18-8-18-20s8-20 18-20 18 8 18 20-8 20-18 20z';
+  const hair = g==='f'
+    ? '<path d="M26 40c-3-22 10-30 24-30s27 8 24 30c1 14 4 22 8 30-8 2-14-1-16-6 2-9 0-19-4-24-7 6-20 8-30 4-3 6-4 16-2 24-2 5-8 8-16 6 5-8 9-16 12-34z" fill="currentColor" opacity=".9"/>'
+    : '<path d="M31 36c-2-14 6-22 19-22s21 8 19 22c-5-6-9-10-12-11-8 5-18 7-26 11z" fill="currentColor" opacity=".9"/>';
+  const body = g==='f'
+    ? '<path d="M14 100c0-18 12-30 36-30s36 12 36 30z" fill="currentColor"/><path d="M42 70l8 10 8-10z" fill="#fff" opacity=".9"/>'
+    : '<path d="M10 100c0-20 14-32 40-32s40 12 40 32z" fill="currentColor"/><path d="M42 68l8 12 8-12z" fill="#fff"/><path d="M50 80l-4 20h8z" fill="#fff" opacity=".35"/>';
+  return `<svg viewBox="0 0 100 100" class="lb-sil" aria-hidden="true">${body}<path d="${skin}" fill="currentColor"/>${hair}</svg>`;
+}
 function aggregateGciMonth(key){
-  const rows = gciData.filter(r=>gciMonthKey(r.tanggal)===key);
+  _gciBmMap = gciBmBuildMap();
+  const rows = gciData.filter(r=>gciMonthKey(r.tanggal)===key).map(r=>Object.assign({},r,{bm:gciCanonBm(r.bm)}));
   const agg = { total:rows.length, leads:0, booking:0, nominalBooking:0, incomeBooking:0, byBm:{}, byMarketing:{}, rows };
   rows.forEach(r=>{
     const cat = classifyGciStatus(r);
@@ -3048,22 +3142,56 @@ function renderPencapaian(){
     el.innerHTML = f===leaderboardSortField ? (leaderboardSortDir==='desc' ? '<i class="fa-solid fa-arrow-down-short-wide"></i>' : '<i class="fa-solid fa-arrow-up-short-wide"></i>') : '';
   });
 
-  const medals = ['🥇','🥈','🥉'];
-  document.getElementById('gci-leaderboard-body').innerHTML = mkRows.length ? mkRows.map(([mk,v],i)=>{
+  const fld=document.getElementById('lb-sort-field'); if(fld) fld.value=leaderboardSortField;
+  const dirb=document.getElementById('lb-sort-dir'); if(dirb) dirb.innerHTML = leaderboardSortDir==='desc' ? '<i class="fa-solid fa-arrow-down-short-wide"></i> Besar→Kecil' : '<i class="fa-solid fa-arrow-up-short-wide"></i> Kecil→Besar';
+  const ordinal=['1<sup>st</sup>','2<sup>nd</sup>','3<sup>rd</sup>'];
+  const mkItem=([mk,v],i)=>{
     const conv = v.total ? Math.round((v.booking/v.total)*1000)/10 : 0;
     const participant = state.participants.find(p=>(p.username||'').trim().toLowerCase()===mk.trim().toLowerCase());
-    const displayName = participant && participant.name ? `${escapeHtml(participant.name)} <span class="text-slate-400 font-normal">@${escapeHtml(mk)}</span>` : escapeHtml(mk);
-    const rankBadge = (leaderboardSortField==='booking' && leaderboardSortDir==='desc' && i<3) ? medals[i] : (i+1);
-    return `<tr class="border-b cursor-pointer hover:bg-slate-50" style="border-color:var(--line)" onclick="openSalesDetailModal('${mk.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;')}','${keyA}')">
-      <td class="py-2 pr-3 font-bold">${rankBadge}</td>
-      <td class="py-2 pr-3 font-semibold">${displayName}</td>
-      <td class="py-2 pr-3 text-slate-400">${escapeHtml(v.bm)}</td>
-      <td class="py-2 pr-3 mono">${v.leads}</td>
-      <td class="py-2 pr-3 mono font-bold" style="color:var(--brand-600)">${v.booking}</td>
-      <td class="py-2 pr-3 mono">${conv}%</td>
-      <td class="py-2 pr-3 mono">${formatRupiah(v.nominalBooking)}</td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="7" class="py-4 text-center text-slate-400">Tidak ada data sales yang cocok</td></tr>';
+    const nm = participant && participant.name ? participant.name : mk;
+    const ini = lbAvatarSvg(lbGuessGender(participant&&participant.name?participant.name:'', mk));
+    const click = `onclick="openSalesDetailModal('${mk.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;')}','${keyA}')"`;
+    return {nm,ini,click,v,conv,mk,hasName:!!(participant&&participant.name),i};
+  };
+  const items = mkRows.map(mkItem);
+  const showPodium = items.length>0;
+  const podium = showPodium ? items.slice(0,3) : [];
+  const rest = showPodium ? items.slice(3) : [];
+  let html='';
+  if(podium.length){
+    html += '<div class="lb-podium">' + podium.map((it,i)=>`
+      <div class="lb-pcard r${i+1}" ${it.click}>
+        <div class="lb-ptitle">${ordinal[i]} PLACE</div>
+        <div class="lb-pbody">
+          <div class="lb-avatar">${it.ini}</div>
+          <div>
+            <div class="lb-pname">${escapeHtml(it.nm)}${it.hasName?`<small>@${escapeHtml(it.mk)}</small>`:''}</div>
+            <div class="lb-pline"></div>
+            <div class="lb-pnom">${formatRupiah(it.v.nominalBooking)}</div>
+          </div>
+        </div>
+        <div class="lb-pdesc">BM ${escapeHtml(it.v.bm||'-')} · ${it.v.booking} booking · ${it.v.leads} leads · konversi ${it.conv}%</div>
+      </div>`).join('') + '</div>';
+  }
+  html += rest.map((it,k)=>`
+    <div class="lb-row" ${it.click}>
+      <div class="lb-rank">${k+4}</div>
+      <div class="lb-avatar">${it.ini}</div>
+      <div class="lb-rname">
+        <b>${escapeHtml(it.nm)}</b>
+        ${it.hasName?`<small>@${escapeHtml(it.mk)}</small>`:''}
+        <div class="lb-rline"></div>
+        <div class="lb-rnom">${formatRupiah(it.v.nominalBooking)}</div>
+      </div>
+      <div class="lb-rsep"></div>
+      <div class="lb-rstats">
+        <div>BM<b>${escapeHtml(it.v.bm||'-')}</b></div>
+        <div>Leads<b>${it.v.leads}</b></div>
+        <div>Booking<b>${it.v.booking}</b></div>
+        <div>Konversi<b>${it.conv}%</b></div>
+      </div>
+    </div>`).join('');
+  document.getElementById('gci-leaderboard-body').innerHTML = html || '<div class="lb-empty">Tidak ada data sales yang cocok</div>';
 }
 function findParticipantByUsername(username){
   const key = (username||'').trim().toLowerCase();
@@ -3079,7 +3207,7 @@ function buildGciHierarchy(rows){
     const cat = classifyGciStatus(r);
     const mk = (r.marketing || '(Tanpa Marketing)').trim() || '(Tanpa Marketing)';
     const participant = findParticipantByUsername(mk);
-    const bmName = (participant && participant.branchManager) ? participant.branchManager : (r.bm || '(Tanpa BM)');
+    const bmName = gciCanonBm((participant && participant.branchManager) ? participant.branchManager : (r.bm || '(Tanpa BM)'));
     const spvName = (participant && participant.mentor) ? participant.mentor : '(Tanpa SPV/ABM)';
 
     if(!tree[bmName]) tree[bmName] = { total:0, booking:0, nominalBooking:0, spvs:{} };
