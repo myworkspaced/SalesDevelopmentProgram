@@ -1209,8 +1209,8 @@
                 <i class="fa-solid fa-file-arrow-up mr-1"></i>Impor dari Excel
                 <input type="file" accept=".xlsx,.xls" class="hidden" onchange="importSalesAktifExcel(event)">
               </label>
-              <label class="btn-ghost cursor-pointer" title="Isi Mentor/SPV, BM, RM dari file Data User. Hanya sales yang sudah ada di daftar yang diperbarui.">
-                <i class="fa-solid fa-sitemap mr-1"></i>Impor Data User (SPV/BM/RM)
+              <label class="btn-ghost cursor-pointer" title="Isi Mentor/SPV, BM, Masa Kerja dari file Data User. Hanya sales yang sudah ada di daftar yang diperbarui.">
+                <i class="fa-solid fa-sitemap mr-1"></i>Impor Data User (SPV/BM/Masa Kerja)
                 <input type="file" accept=".xlsx,.xls" class="hidden" onchange="importDataUserSalesAktif(event)">
               </label>
               <button class="btn-primary" onclick="openAddSalesAktif()"><i class="fa-solid fa-plus mr-1"></i>Tambah Sales</button>
@@ -1218,13 +1218,13 @@
               <button class="btn-ghost !text-red-600" onclick="clearSalesAktifData()"><i class="fa-solid fa-broom mr-1"></i>Bersihkan</button>
             </div>
           </div>
-          <p class="text-xs text-slate-400 mb-4">Impor mendukung format "List Sales Aktif" (kolom Nama Karyawan, Nama Pengguna, Masa Kerja, Mentor/SPV, BM, RM, Project). Format "Mapping Area Sales" (kolom Project, Sales, SPV, BM, KCP) juga bisa diimpor: kolom Sales dibaca sebagai Nama Pengguna. Baris dengan Nama Pengguna yang sudah ada akan diperbarui otomatis. Pencapaian dihitung dari data <b>Leads &amp; Booking</b> di Pencapaian Bulanan (dicocokkan lewat Nama Pengguna). <b>Sudah Jualan</b> = minimal 1 booking di periode terpilih. Atur <b>Dari Bulan</b> &amp; <b>Sampai Bulan</b> untuk rentang periode; <b>Growth</b> membandingkan booking rentang itu dengan rentang sebelumnya yang jumlah bulannya sama.</p>
+          <p class="text-xs text-slate-400 mb-4">Impor mendukung format "List Sales Aktif" (kolom Nama Karyawan, Nama Pengguna, Masa Kerja, Mentor/SPV, BM, KCP, Project). Format "Mapping Area Sales" (kolom Project, Sales, SPV, BM, KCP) juga bisa diimpor: kolom Sales dibaca sebagai Nama Pengguna dan kolom KCP ikut terisi. Baris dengan Nama Pengguna yang sudah ada akan diperbarui otomatis. Pencapaian dihitung dari data <b>Leads &amp; Booking</b> di Pencapaian Bulanan (dicocokkan lewat Nama Pengguna). <b>Sudah Jualan</b> = minimal 1 booking di periode terpilih. Atur <b>Dari Bulan</b> &amp; <b>Sampai Bulan</b> untuk rentang periode; <b>Growth</b> membandingkan booking rentang itu dengan rentang sebelumnya yang jumlah bulannya sama.</p>
           <div class="flex flex-wrap items-end gap-2">
             <div class="flex-1 min-w-[160px]">
               <label class="text-[10px] font-bold text-slate-400 uppercase">Cari</label>
               <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-300 text-xs"></i>
-                <input id="sa-filter-search" type="text" placeholder="Nama, username, mentor, BM, RM, project..." class="field pl-8" oninput="applySalesAktifFilter()">
+                <input id="sa-filter-search" type="text" placeholder="Nama, username, mentor, BM, KCP, project..." class="field pl-8" oninput="applySalesAktifFilter()">
               </div>
             </div>
             <div>
@@ -1240,8 +1240,8 @@
               <select id="sa-filter-bm" class="field" onchange="applySalesAktifFilter()"></select>
             </div>
             <div>
-              <label class="text-[10px] font-bold text-slate-400 uppercase">RM</label>
-              <select id="sa-filter-rm" class="field" onchange="applySalesAktifFilter()"></select>
+              <label class="text-[10px] font-bold text-slate-400 uppercase">KCP</label>
+              <select id="sa-filter-kcp" class="field" onchange="applySalesAktifFilter()"></select>
             </div>
             <div>
               <label class="text-[10px] font-bold text-slate-400 uppercase">Status Jualan</label>
@@ -1338,9 +1338,9 @@
                   <datalist id="sa-dl-bm"></datalist>
                 </div>
                 <div>
-                  <label class="text-[11px] font-bold text-slate-500">RM</label>
-                  <input id="sa-f-rm" type="text" list="sa-dl-rm" class="field">
-                  <datalist id="sa-dl-rm"></datalist>
+                  <label class="text-[11px] font-bold text-slate-500">KCP</label>
+                  <input id="sa-f-kcp" type="text" list="sa-dl-kcp" class="field">
+                  <datalist id="sa-dl-kcp"></datalist>
                 </div>
               </div>
               <div>
@@ -12262,7 +12262,7 @@ async function generateAIFeedbackDetail(){
 
 /* ===================== INIT ===================== */
 /* ===================== SALES AKTIF ===================== */
-// Daftar sales aktif disimpan di state.salesAktif: { id, nama, username, masaKerja (tahun), mentor, bm, rm, project }.
+// Daftar sales aktif disimpan di state.salesAktif: { id, nama, username, masaKerja (tahun), mentor, bm, kcp, project }.
 // Pencapaian (Leads/Booking/Nominal) TIDAK disimpan di sini — dihitung otomatis tiap render dari data
 // Pencapaian Bulanan (gciData) dengan mencocokkan Nama Pengguna sales = kolom Marketing di data GCI.
 // "Sudah Jualan" = punya minimal 1 booking pada periode (bulan) yang dipilih.
@@ -12271,7 +12271,7 @@ var saFilterSampai = '';    // Sampai bulan
 var saFilterGrowth = '';
 var saFilterStatus = '';
 var saFilterBm = '';
-var saFilterRm = '';
+var saFilterKcp = '';
 var saFilterSearch = '';
 var saSortKey = 'booking';
 var saSortDir = 'asc';
@@ -12427,13 +12427,13 @@ function saMatchesBase(r){
     if(saFilterBm==='__none__'){ if(String(s.bm||'').trim()) return false; }
     else if(saNorm(s.bm)!==saNorm(saFilterBm)) return false;
   }
-  if(saFilterRm){
-    if(saFilterRm==='__none__'){ if(String(s.rm||'').trim()) return false; }
-    else if(saNorm(s.rm)!==saNorm(saFilterRm)) return false;
+  if(saFilterKcp){
+    if(saFilterKcp==='__none__'){ if(String(s.kcp||'').trim()) return false; }
+    else if(saNorm(s.kcp)!==saNorm(saFilterKcp)) return false;
   }
   const q = saFilterSearch.trim().toLowerCase();
   if(q){
-    const hay = [s.nama, s.username, s.mentor, s.bm, s.rm, s.project].map(v=>String(v||'').toLowerCase()).join(' ');
+    const hay = [s.nama, s.username, s.mentor, s.bm, s.kcp, s.project].map(v=>String(v||'').toLowerCase()).join(' ');
     if(!hay.includes(q)) return false;
   }
   return true;
@@ -12441,7 +12441,7 @@ function saMatchesBase(r){
 function saSortRows(rows){
   const numeric = { masaKerja:1, leads:1, booking:1, nominal:1, katOrder:1, target:1, kpiPct:1, growthSort:1 };
   const dir = saSortDir==='asc' ? 1 : -1;
-  const val = r=>({ nama:r.s.nama, username:r.s.username, masaKerja:r.s.masaKerja, mentor:r.s.mentor, bm:r.s.bm, rm:r.s.rm, project:r.s.project, leads:r.leads, booking:r.booking, nominal:r.nominal, katOrder:r.katOrder, target:r.target, kpiPct:r.kpiPct, growthSort:r.growthSort })[saSortKey];
+  const val = r=>({ nama:r.s.nama, username:r.s.username, masaKerja:r.s.masaKerja, mentor:r.s.mentor, bm:r.s.bm, kcp:r.s.kcp, project:r.s.project, leads:r.leads, booking:r.booking, nominal:r.nominal, katOrder:r.katOrder, target:r.target, kpiPct:r.kpiPct, growthSort:r.growthSort })[saSortKey];
   return rows.slice().sort((a,b)=>{
     let c = 0;
     if(numeric[saSortKey]){
@@ -12468,8 +12468,8 @@ function renderSalesAktifFilters(){
   const perSel = document.getElementById('sa-filter-periode');
   const sdSel = document.getElementById('sa-filter-sampai');
   const bmSel = document.getElementById('sa-filter-bm');
-  const rmSel = document.getElementById('sa-filter-rm');
-  if(!perSel || !sdSel || !bmSel || !rmSel) return;
+  const kcpSel = document.getElementById('sa-filter-kcp');
+  if(!perSel || !sdSel || !bmSel || !kcpSel) return;
   const opts = saPeriodOptions();
   const rg = saPeriodeRange();
   const monthOpts = sel => opts.map(k=>`<option value="${escapeHtml(k)}" ${k===sel?'selected':''}>${escapeHtml(gciMonthLabel(k))}</option>`).join('');
@@ -12486,7 +12486,7 @@ function renderSalesAktifFilters(){
       + (hasNone ? `<option value="__none__" ${selected==='__none__'?'selected':''}>${noneLabel}</option>` : '');
   };
   bmSel.innerHTML = optHtml('bm','Semua BM','(Tanpa BM)',saFilterBm);
-  rmSel.innerHTML = optHtml('rm','Semua RM','(Tanpa RM)',saFilterRm);
+  kcpSel.innerHTML = optHtml('kcp','Semua KCP','(Tanpa KCP)',saFilterKcp);
   const stSel = document.getElementById('sa-filter-status');
   if(stSel) stSel.value = saFilterStatus;
 }
@@ -12502,7 +12502,7 @@ function applySalesAktifFilter(){
   const grEl = document.getElementById('sa-filter-growth');
   saFilterGrowth = grEl ? grEl.value : '';
   saFilterBm = document.getElementById('sa-filter-bm').value;
-  saFilterRm = document.getElementById('sa-filter-rm').value;
+  saFilterKcp = document.getElementById('sa-filter-kcp').value;
   saFilterStatus = document.getElementById('sa-filter-status').value;
   saFilterSearch = document.getElementById('sa-filter-search').value;
   renderSalesAktif();
@@ -12530,7 +12530,7 @@ function renderSalesAktif(){
   document.getElementById('sa-table-head').innerHTML =
     '<th class="py-2 pr-3 font-bold">No</th>'
     + saTh('Nama Karyawan','nama') + saTh('Username','username') + saTh('Masa Kerja (th)','masaKerja','text-center')
-    + saTh('Mentor/SPV','mentor') + saTh('BM','bm') + saTh('RM','rm')
+    + saTh('Mentor/SPV','mentor') + saTh('BM','bm') + saTh('KCP','kcp')
     + saTh('Leads','leads','text-center') + saTh('Booking','booking','text-center') + saTh('Nominal Booking','nominal')
     + saTh('Kategori Usia','katOrder') + saTh('Project','project') + saTh('Target Booking','target','text-center') + saTh('KPI','kpiPct','text-center') + saTh('Growth','growthSort')
     + '<th class="py-2 pr-3 font-bold whitespace-nowrap">Status</th><th class="py-2 pr-3 font-bold whitespace-nowrap">Aksi</th>';
@@ -12548,7 +12548,7 @@ function renderSalesAktif(){
       <td class="py-2 pr-3 text-center">${escapeHtml(saFmtMasaKerja(s.masaKerja))}</td>
       <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(s.mentor||'-')}</td>
       <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(s.bm||'-')}</td>
-      <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(s.rm||'-')}</td>
+      <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(s.kcp||'-')}</td>
       <td class="py-2 pr-3 text-center mono">${hasPeriode ? r.leads : '-'}</td>
       <td class="py-2 pr-3 text-center mono font-bold" style="color:${r.booking>0?'var(--brand-600)':'#94a3b8'}">${hasPeriode ? r.booking : '-'}</td>
       <td class="py-2 pr-3 mono whitespace-nowrap">${hasPeriode && r.booking>0 ? formatRupiah(r.nominal) : '-'}</td>
@@ -12566,7 +12566,7 @@ function renderSalesAktif(){
     </tr>`;
   }).join('');
 
-  // KPI dihitung dari filter Cari/BM/RM (tanpa filter Status) supaya kartu tetap menunjukkan gambaran utuh
+  // KPI dihitung dari filter Cari/BM/KCP (tanpa filter Status) supaya kartu tetap menunjukkan gambaran utuh
   const total = base.length;
   const sudah = base.filter(r=>r.status==='sudah').length;
   const belum = total - sudah;
@@ -12634,13 +12634,13 @@ function saFillDatalists(){
     const dl = document.getElementById(id);
     if(dl) dl.innerHTML = saUniqueValues(field).map(v=>`<option value="${escapeHtml(v)}"></option>`).join('');
   };
-  fill('sa-dl-mentor','mentor'); fill('sa-dl-bm','bm'); fill('sa-dl-rm','rm');
+  fill('sa-dl-mentor','mentor'); fill('sa-dl-bm','bm'); fill('sa-dl-kcp','kcp');
 }
 function openAddSalesAktif(){
   saEditingId = null;
   document.getElementById('sa-modal-title').innerText = 'Tambah Sales Aktif';
   document.getElementById('sa-delete-btn').classList.add('hidden');
-  ['nama','username','masakerja','mentor','bm','rm','project'].forEach(f=>{ document.getElementById('sa-f-'+f).value = ''; });
+  ['nama','username','masakerja','mentor','bm','kcp','project'].forEach(f=>{ document.getElementById('sa-f-'+f).value = ''; });
   saFillDatalists();
   document.getElementById('sa-modal').classList.remove('hidden');
 }
@@ -12656,7 +12656,7 @@ function openEditSalesAktif(id){
   document.getElementById('sa-f-masakerja').value = (s.masaKerja===null || s.masaKerja===undefined) ? '' : saFmtMasaKerja(s.masaKerja);
   document.getElementById('sa-f-mentor').value = s.mentor || '';
   document.getElementById('sa-f-bm').value = s.bm || '';
-  document.getElementById('sa-f-rm').value = s.rm || '';
+  document.getElementById('sa-f-kcp').value = s.kcp || '';
   document.getElementById('sa-f-project').value = s.project || '';
   document.getElementById('sa-modal').classList.remove('hidden');
 }
@@ -12676,7 +12676,7 @@ function saveSalesAktifModal(){
     masaKerja: saParseMasaKerja(document.getElementById('sa-f-masakerja').value),
     mentor: document.getElementById('sa-f-mentor').value.trim(),
     bm: document.getElementById('sa-f-bm').value.trim(),
-    rm: document.getElementById('sa-f-rm').value.trim(),
+    kcp: document.getElementById('sa-f-kcp').value.trim(),
     project: document.getElementById('sa-f-project').value.trim()
   };
   if(saEditingId){
@@ -12717,7 +12717,7 @@ async function clearSalesAktifData(){
   renderSalesAktif();
   toast('Data Sales Aktif dibersihkan');
 }
-/* ---- Impor Excel (format: Nama Karyawan, Nama Pengguna, Masa Kerja, Mentor/SPV, BM, RM) ---- */
+/* ---- Impor Excel (format: Nama Karyawan, Nama Pengguna, Masa Kerja, Mentor/SPV, BM, KCP, Project) ---- */
 function saFindCol(headers, names){
   const norm = headers.map(normHeaderCell);
   for(let i=0;i<names.length;i++){
@@ -12753,7 +12753,7 @@ function importSalesAktifExcel(event){
         masaKerja: saFindCol(headers, ['Masa Kerja']),
         mentor: saFindCol(headers, ['Mentor/SPV','Mentor','SPV']),
         bm: saFindCol(headers, ['BM','Branch Manager']),
-        rm: saFindCol(headers, ['RM','Regional Manager']),
+        kcp: saFindCol(headers, ['KCP']),
         project: saFindCol(headers, ['Project','Proyek'])
       };
       const cell = (row, i)=> (i>-1 && row[i]!==null && row[i]!==undefined) ? String(row[i]).trim() : '';
@@ -12782,9 +12782,9 @@ function importSalesAktifExcel(event){
         else if(s.masaKerja===undefined) s.masaKerja = null;
         if(idx.mentor>-1) s.mentor = cell(row, idx.mentor);
         if(idx.bm>-1) s.bm = cell(row, idx.bm);
-        if(idx.rm>-1) s.rm = cell(row, idx.rm);
+        if(idx.kcp>-1) s.kcp = cell(row, idx.kcp);
         if(idx.project>-1) s.project = cell(row, idx.project);
-        ['mentor','bm','rm','project'].forEach(f=>{ if(s[f]===undefined) s[f] = ''; });
+        ['mentor','bm','kcp','project'].forEach(f=>{ if(s[f]===undefined) s[f] = ''; });
       }
       if(created+updated===0){
         hideImportLoading();
@@ -12826,15 +12826,15 @@ function importSalesAktifExcel(event){
   };
   reader.readAsArrayBuffer(file);
 }
-/* ---- Impor Data User (SPV/BM/RM) ----
+/* ---- Impor Data User (SPV/BM/Masa Kerja) ----
    Hanya MEMPERBARUI sales yang sudah ada di Sales Aktif (cocok lewat kolom Username / Username HR). Masa Kerja (tahun) ikut diambil dari kolom Masa Kerja / Date Of Joining.
    Sales yang tidak ada di daftar Sales Aktif dilewati (tidak ditambahkan).
-   Pemetaan: SPV -> Mentor/SPV, Manager -> BM, GM -> RM. Nilai penanda kosong ("Non SPV", "non_mm", "Non RM", dst) tidak menimpa data. */
+   Pemetaan: SPV -> Mentor/SPV, Manager -> BM, Masa Kerja -> Masa Kerja (kolom GM/RM tidak dipakai lagi; KCP diisi dari impor Excel). Nilai penanda kosong ("Non SPV", "non_mm", "Non RM", dst) tidak menimpa data. */
 function importDataUserSalesAktif(event){
   const file = event.target.files[0];
   if(!file) return;
   if(!saList().length){ toast('Daftar Sales Aktif masih kosong'); event.target.value=''; return; }
-  showImportLoading('Memperbarui SPV/BM/RM & Masa Kerja dari Data User...');
+  showImportLoading('Memperbarui SPV/BM & Masa Kerja dari Data User...');
   const reader = new FileReader();
   reader.onerror = ()=>{ hideImportLoading(); toast('Gagal membaca file'); event.target.value=''; };
   reader.onload = e=>{
@@ -12854,7 +12854,7 @@ function importDataUserSalesAktif(event){
       const iGm  = saFindCol(headers, ['GM','RM']);
       const iMasa = saFindCol(headers, ['Masa Kerja']);
       const iJoin = saFindCol(headers, ['Date Of Joining','Tanggal Bergabung','Date Join']);
-      if(iSpv===-1 && iMgr===-1 && iGm===-1 && iMasa===-1 && iJoin===-1){
+      if(iSpv===-1 && iMgr===-1 && iMasa===-1 && iJoin===-1){
         hideImportLoading(); toast('Kolom SPV / Manager / GM / Masa Kerja tidak ditemukan di file'); event.target.value=''; return;
       }
       // Masa kerja (tahun): dari teks "8 tahun 3 bulan"; cadangan: hitung dari Date Of Joining
@@ -12891,7 +12891,7 @@ function importDataUserSalesAktif(event){
         if(!row){ notFound++; return; }
         matched++;
         let ch = false;
-        [[iSpv,'mentor'],[iMgr,'bm'],[iGm,'rm']].forEach(m=>{
+        [[iSpv,'mentor'],[iMgr,'bm']].forEach(m=>{
           const v = cell(row, m[0]);
           if(m[0]>-1 && real(v) && v !== (sa[m[1]]||'')){ sa[m[1]] = v; ch = true; }
         });
@@ -12942,7 +12942,7 @@ async function exportSalesAktifExcel(){
   const widths = [28,18,12,18,16,16,24].concat(mths.map(()=>14), mths.map(()=>13), mths.map(()=>11), [14,13,11,22,16]);
   ws.columns = widths.map(w=>({width:w}));
   const labels = mths.map(gciMonthLabel);
-  const headers = ['Nama Karyawan','Nama Pengguna','Masa Kerja','Mentor/SPV','BM','RM','Project']
+  const headers = ['Nama Karyawan','Nama Pengguna','Masa Kerja','Mentor/SPV','BM','KCP','Project']
     .concat(labels.map(L=>'Booking '+L), labels.map(L=>'Target '+L), labels.map(L=>'KPI '+L),
             ['Booking Total','Target Total','KPI Total','Growth','Status Jualan']);
   const headRow = ws.addRow(headers);
@@ -12973,7 +12973,7 @@ async function exportSalesAktifExcel(){
     const growthTxt = !periode ? '' : (!r.growth ? '-' : ({growth:'Growth',turun:'Turun',stabil:'Stabil',nol:'Tanpa booking'})[r.growth] + (r.growthPct===null ? (r.growth==='growth'?' (baru)':'') : ' ' + (r.growthPct>0?'+':'') + String(r.growthPct).replace('.', ',') + '%'));
     const row = ws.addRow([
       s.nama||'', s.username||'', saFmtMasaKerja(s.masaKerja)==='-' ? '' : saFmtMasaKerja(s.masaKerja),
-      s.mentor||'', s.bm||'', s.rm||'', s.project||''
+      s.mentor||'', s.bm||'', s.kcp||'', s.project||''
     ].concat(bookings, targets, kpis, [
       bookings.reduce((x,y)=>x+y,0), r.target==null ? '' : r.target, r.target==null ? '' : r.kpiPct/100,
       growthTxt, !periode ? '-' : (r.status==='sudah' ? 'Sudah Jualan' : 'Belum Jualan')
