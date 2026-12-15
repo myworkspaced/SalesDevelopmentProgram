@@ -302,6 +302,13 @@ main{min-width:0}
     </div>
 
 
+    <div class="card p-5 hidden" id="sj-card" style="contain:inline-size">
+      <p class="text-sm font-bold">Sales Aktif</p>
+      <p id="sj-sub" class="text-xs mb-3" style="color:var(--muted)"></p>
+      <div id="sj-tabs" class="grid grid-cols-2 gap-3 mb-3"></div>
+      <div id="sj-list" style="max-height:360px;overflow:auto"></div>
+    </div>
+
     <div class="card p-5" id="daily-agenda-card">
       <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
         <div>
@@ -2267,6 +2274,36 @@ function renderBmTicker(){
   box.style.setProperty('--bmt-dur', Math.max(15, tr.firstChild.offsetWidth/60)+'s');
 }
 
+/* ---------- Sales Aktif: sudah / belum jualan + KPI ---------- */
+var sjTab = 'belum';
+function sjSet(t){ sjTab = t; renderSalesJualan(); }
+function renderSalesJualan(){
+  const card = document.getElementById('sj-card');
+  const mk = dashboardGciMonthKey();
+  const months = mk ? [mk] : Array.from(new Set(gciData.map(r=>gciMonthKey(r.tanggal)).filter(Boolean))).sort();
+  if(!saList().length || !months.length){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const n = months.length, from = months[0];
+  const rows = saBuildRows({ months, prevMonths: saMonthSpan(saMonthAdd(from,-n), saMonthAdd(from,-1)) });
+  const sudah = rows.filter(r=>r.status==='sudah'), belum = rows.filter(r=>r.status!=='sudah');
+  document.getElementById('sj-sub').textContent = (n===1 ? gciMonthLabel(from) : 'Semua Bulan')+' \u00b7 '+rows.length+' sales \u00b7 '+rows.reduce((t,r)=>t+r.booking,0)+' booking';
+  document.getElementById('sj-tabs').innerHTML = [['sudah','Sudah jualan',sudah,'#15803d'],['belum','Belum jualan',belum,'#dc2626']].map(x=>
+    '<button type="button" onclick="sjSet(\''+x[0]+'\')" class="rounded-xl border p-3 text-center" style="border-width:2px;border-color:'+(sjTab===x[0]?x[3]:'var(--line)')+'">'
+    + '<div class="text-[11px] font-bold" style="color:var(--muted)">'+x[1]+'</div><div class="text-2xl font-extrabold" style="color:'+x[3]+'">'+x[2].length+'</div>'
+    + '<div class="text-[10px]" style="color:var(--muted)">'+Math.round(x[2].length/rows.length*100)+'% dari '+rows.length+' sales</div></button>').join('');
+  const list = (sjTab==='sudah' ? sudah : belum).slice().sort((a,b)=>b.booking-a.booking || String(a.s.nama||'').localeCompare(String(b.s.nama||''),'id'));
+  const head = ['Nama','BM','SPV','KCP','Leads','Booking','Target','KPI'];
+  document.getElementById('sj-list').innerHTML = !list.length ? '<p class="text-xs" style="color:var(--muted)">Tidak ada sales di kelompok ini.</p>'
+    : '<table class="w-full text-xs whitespace-nowrap text-left"><thead><tr style="color:var(--muted)">'+head.map(h=>'<th class="py-2 pr-3">'+h+'</th>').join('')+'</tr></thead><tbody>'
+    + list.map(r=>{
+      const kpi = r.kpiPct==null ? '<span title="Masa kerja belum diisi">-</span>'
+        : '<b style="color:'+(r.kpiPct>=100?'#15803d':'#dc2626')+'">'+String(r.kpiPct).replace('.',',')+'%</b>';
+      return '<tr class="border-t" style="border-color:var(--line)">'
+        + [r.s.nama||r.s.username, r.s.bm, r.s.mentor, r.s.kcp].map(x=>'<td class="py-2 pr-3">'+(escapeHtml(x||'')||'-')+'</td>').join('')
+        + '<td class="pr-3">'+r.leads+'</td><td class="pr-3">'+r.booking+'</td><td class="pr-3">'+(r.target==null?'-':r.target)+'</td><td>'+kpi+'</td></tr>';
+    }).join('') + '</tbody></table>';
+}
+
 function renderAll(){
   renderFilters();
   const m = computeKpis(selectedWeek);
@@ -2278,6 +2315,7 @@ function renderAll(){
   renderPrevMonthChip();
   try{ renderKcpMind(); }catch(e){ console.warn(e); }
   try{ renderBmTicker(); }catch(e){ console.warn(e); }
+  try{ renderSalesJualan(); }catch(e){ console.warn(e); }
 }
 
 /* ---------- Skor KPI bulan sebelumnya (historis) ---------- */
