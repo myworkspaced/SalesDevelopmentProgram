@@ -200,6 +200,20 @@
   .da-item .bar{width:4px;align-self:stretch;border-radius:4px;flex-shrink:0}
   @media(max-width:520px){.da-tab .dd{font-size:15px}}
 </style>
+<style>
+main{min-width:0}
+#bm-ticker{contain:inline-size;width:100%;min-height:40px;display:flex;align-items:stretch;overflow:hidden;padding:0}
+#bm-ticker.hidden{display:none}
+.bmt-label{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:10px 14px;background:#7c3aed;color:#fff;font-size:11px;font-weight:700}
+.bmt-view{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center}
+.bmt-track{display:flex;width:max-content;animation:bmt-run var(--bmt-dur,30s) linear infinite}
+.bmt-view:hover .bmt-track,.bmt-view:focus-within .bmt-track{animation-play-state:paused}
+.bmt-group{display:flex;flex-shrink:0;min-width:var(--bmt-min,0px)}
+.bmt-item{white-space:nowrap;font-size:12px;padding:0 28px;cursor:pointer;background:none;border:0}
+@keyframes bmt-run{to{transform:translateX(-50%)}}
+@media (max-width:640px){.bmt-label{font-size:0}.bmt-label i{font-size:13px}}
+@media (prefers-reduced-motion:reduce){.bmt-track{animation:none}.bmt-view{overflow-x:auto}.bmt-group[aria-hidden]{display:none}}
+</style>
 </head>
 <body class="min-h-screen">
   <!-- ============ EDIT DI SINI: ganti foto, nama, dan nomor ============ -->
@@ -267,6 +281,11 @@
     <div id="zero-hint" class="hidden card p-3.5 text-[11px] text-slate-600 border-amber-200 bg-amber-50"></div>
 
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5" id="kpi-cards"></div>
+
+    <div id="bm-ticker" class="card hidden" aria-label="Rekomendasi training per BM">
+      <span class="bmt-label"><i class="fa-solid fa-bullhorn"></i> Rekomendasi Training BM</span>
+      <div class="bmt-view"><div class="bmt-track" id="bmt-track"></div></div>
+    </div>
 
     <div class="card p-4 pl-5 kpi-card" id="kcp-mind-card" style="--accent:#7c3aed" onclick="kcpMindOpen()" title="Klik untuk lihat per BM">
       <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -2031,6 +2050,223 @@ function kcpMindOpen(){
 function kcpMindOpenBm(i){ kcpMindView = { level:'spv', bm:i }; kcpMindRender(); }
 function kcpMindBack(){ kcpMindView = { level:'bm', bm:null }; kcpMindRender(); }
 
+/* ---------- Running text: rekomendasi training per BM (aturan sama dengan index.html) ---------- */
+var KCP_RECO = {
+  minSudahPct: 60,        // % sales sudah jualan di bawah ini -> rekomendasi Product Knowledge & Wake The Giant
+  minProspekPerSales: 3,  // rata-rata prospek (leads+booking) per sales di bawah ini -> Teknik Penawaran
+  minKonversi: 30,        // konversi booking/prospek (%) di bawah ini -> Follow Up & Closing
+  minKpi: 100,            // KPI (%) di bawah ini -> Teknik Closing
+  shareTurun: 0.4,        // porsi sales yang booking-nya turun -> Wake The Giant
+  shareBaru: 0.4,         // porsi sales masa kerja < 3 bulan -> materi dasar
+  maxTampil: 4
+};
+function kcpTrainingReco(rows, agg){
+  const n = rows.length;
+  if(!n) return { items:[], good:false };
+  const C = KCP_RECO, map = {};
+  const add = (kw, label, prio, why)=>{
+    const t = kcpFindModule(kw) || label;
+    const e = map[t] || (map[t] = { title:t, prio:9, why:[] });
+    e.prio = Math.min(e.prio, prio);
+    if(e.why.indexOf(why)<0) e.why.push(why);
+  };
+  const pctSudah = Math.round((agg.sudah/n)*100);
+  const prospek = agg.leads + agg.booking;
+  const perSales = prospek/n;
+  const konv = prospek ? Math.round((agg.booking/prospek)*100) : 0;
+  const withGrowth = rows.filter(r=>r.growth);
+  const turun = rows.filter(r=>r.growth==='turun').length;
+  const baru = rows.filter(r=>r.kat && r.kat.order<=2).length;
+  const fmt = v=>String(Math.round(v*10)/10).replace('.', ',');
+  if(pctSudah < C.minSudahPct){
+    const hi = pctSudah < C.minSudahPct/2 ? 1 : 2;
+    const why = `hanya ${pctSudah}% sales sudah jualan (${agg.sudah}/${n})`;
+    add('product knowledge','Product Knowledge RSP',hi,why);
+    add('wake the giant','Wake The Giant',2,why);
+  }
+  if(perSales < C.minProspekPerSales){
+    const why = `rata-rata ${fmt(perSales)} prospek per sales`;
+    add('penawaran','Teknik Penawaran Online dan Offline',1,why);
+    add('application system','Marketing Application System',2,why);
+  }
+  if(prospek >= n && konv < C.minKonversi){
+    const why = `konversi prospek ke booking ${konv}%`;
+    add('follow up','Teknik Follow Up',1,why);
+    add('closing','Teknik Closing',2,why);
+  }
+  if(agg.kpi!=null && agg.kpi < C.minKpi){
+    add('closing','Teknik Closing',1,`KPI ${fmt(agg.kpi)}% dari target`);
+  }
+  if(withGrowth.length && turun/withGrowth.length >= C.shareTurun){
+    add('wake the giant','Wake The Giant',1,`${turun} sales booking-nya turun dari periode pembanding`);
+  }
+  if(baru/n >= C.shareBaru){
+    const why = `${baru} dari ${n} sales masa kerja di bawah 3 bulan`;
+    add('rumah ningrat','Marketing Rumah Ningrat',2,why);
+    add('company profile','Company Profile RSP',2,why);
+  }
+  const items = Object.keys(map).map(k=>map[k]).sort((a,b)=>a.prio-b.prio || b.why.length-a.why.length).slice(0, C.maxTampil);
+  return { items, good: !items.length };
+}
+function kcpFindModule(keyword){
+  const k = keyword.toLowerCase();
+  const m = (typeof MODULES!=='undefined' ? MODULES : []).find(x=>String(x.title||'').toLowerCase().indexOf(k)>-1);
+  return m ? m.title : null;
+}
+function kcpBmTarget(rows, bmKey, months){
+  const ov = kcpBmTargetStore()[bmKey] || {};
+  let target = 0, auto = 0, manual = false;
+  months.forEach((mk,i)=>{
+    const a = rows.reduce((t,r)=>t+((r.perMonth[i] && r.perMonth[i].target) || 0), 0);
+    auto += a;
+    if(ov[mk]!==undefined && ov[mk]!==null && ov[mk]!==''){ target += Number(ov[mk])||0; manual = true; }
+    else target += a;
+  });
+  return { target, auto, manual };
+}
+function kcpBmTargetStore(){ if(!state.bmTargets || typeof state.bmTargets!=='object' || Array.isArray(state.bmTargets)) state.bmTargets = {}; return state.bmTargets; }
+function kcpFinish(a){
+  a.kpi = a.target>0 ? Math.round((a.bookTgt/a.target)*1000)/10 : null;
+  return a;
+}
+function kcpAgg(rows){
+  const a = { sales:0, sudah:0, leads:0, booking:0, nominal:0, target:0, bookTgt:0, prev:0 };
+  rows.forEach(r=>{
+    a.sales++; if(r.status==='sudah') a.sudah++;
+    a.leads += r.leads; a.booking += r.booking; a.nominal += r.nominal; a.prev += (r.prevBooking||0);
+    if(r.target!=null){ a.target += r.target; a.bookTgt += r.perMonth.reduce((t,m)=>t+(m.kat?m.booking:0),0); }
+  });
+  a.kpi = a.target>0 ? Math.round((a.bookTgt/a.target)*1000)/10 : null;
+  a.pctSudah = a.sales ? Math.round((a.sudah/a.sales)*100) : 0;
+  a.growthPct = a.prev>0 ? Math.round(((a.booking-a.prev)/a.prev)*1000)/10 : null;
+  return a;
+}
+function saBuildRows(range){
+  const agg = saAggregate(range.months, range.prevMonths);
+  const hasPrevData = agg.prevRows>0;
+  const nowD = new Date();
+  const refKey = nowD.getFullYear()+'-'+String(nowD.getMonth()+1).padStart(2,'0');
+  return saList().map(s=>{
+    const a = agg.cur[saNorm(s.username)] || { key: s.username, leads:0, booking:0, nominal:0, byMonth:{} };
+    const pv = agg.prev[saNorm(s.username)];
+    const prevBooking = pv ? pv.booking : 0;
+    // KPI per bulan: target mengikuti usia sales PADA bulan itu (usia naik tiap bulan -> target bisa naik)
+    const perMonth = range.months.map(mk=>{
+      const bm = (a.byMonth && a.byMonth[mk]) ? a.byMonth[mk].booking : 0;
+      const k = saKatForMonth(s.masaKerja, mk, refKey);
+      return { mk, booking: bm, kat: k, target: k ? k.target : null, pct: k ? Math.round((bm/k.target)*1000)/10 : null };
+    });
+    const kat = perMonth.length ? perMonth[perMonth.length-1].kat : null;          // kategori pada bulan terakhir rentang
+    const targetSum = perMonth.reduce((t,m)=>t+(m.target||0), 0);
+    const bookingSum = perMonth.reduce((t,m)=>t+(m.kat ? m.booking : 0), 0);
+    const target = targetSum>0 ? targetSum : null;                                  // total target = jumlah target tiap bulan
+    const kpiPct = target ? Math.round((bookingSum / target) * 1000) / 10 : null;   // KPI = booking / target x 100%
+    // Growth = booking periode terpilih dibanding periode pembanding (jumlah bulan sama, tepat sebelumnya)
+    let growth = '', growthPct = null, growthSort = null;
+    if(hasPrevData && range.months.length){
+      if(a.booking>prevBooking) growth = 'growth';
+      else if(a.booking<prevBooking) growth = 'turun';
+      else growth = a.booking>0 ? 'stabil' : 'nol';
+      growthPct = prevBooking>0 ? Math.round(((a.booking-prevBooking)/prevBooking)*1000)/10 : null;
+      growthSort = prevBooking>0 ? growthPct : (a.booking>0 ? 1e6 : 0);
+    }
+    return { s, mk: a.key, leads: a.leads, booking: a.booking, nominal: a.nominal, status: a.booking>0 ? 'sudah' : 'belum',
+             kat, katLabel: kat?kat.label:'', katOrder: kat?kat.order:0, target, kpiPct,
+             prevBooking, growth, growthPct, growthSort, byMonth: a.byMonth || {}, perMonth };
+  });
+}
+function saKatForMonth(masaKerjaTahun, monthKey, refKey){
+  if(masaKerjaTahun===null || masaKerjaTahun===undefined || masaKerjaTahun==='' || isNaN(Number(masaKerjaTahun))) return null;
+  const ageMonths = Number(masaKerjaTahun)*12 - saMonthDiff(monthKey, refKey);
+  if(ageMonths < 0) return null;
+  const k = saKategoriUsia(ageMonths/12);
+  return k ? Object.assign({ ageMonths }, k) : null;
+}
+function saKategoriUsia(masaKerjaTahun){
+  if(masaKerjaTahun===null || masaKerjaTahun===undefined || masaKerjaTahun==='' || isNaN(Number(masaKerjaTahun))) return null;
+  const bln = Math.round(Number(masaKerjaTahun)*12*100)/100;
+  if(bln < 1)  return { label:'0 s.d. < 1 Bulan',  target:1, order:1 };
+  if(bln < 3)  return { label:'1 s.d. < 3 Bulan',  target:1, order:2 };
+  if(bln < 6)  return { label:'3 s.d. < 6 Bulan',  target:2, order:3 };
+  if(bln < 12) return { label:'6 s.d. < 12 Bulan', target:3, order:4 };
+  return { label:'\u2265 12 Bulan', target:4, order:5 };
+}
+function saMonthDiff(a, b){
+  const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
+  return (pb[0]-pa[0])*12 + (pb[1]-pa[1]);
+}
+function saNorm(v){ return String(v==null?'':v).trim().toLowerCase(); }
+function saList(){ if(!Array.isArray(state.salesAktif)) state.salesAktif = []; return state.salesAktif; }
+function saAggregate(curMonths, prevMonths){
+  const cur = {}, prev = {};
+  const cs = new Set(curMonths), ps = new Set(prevMonths);
+  let prevRows = 0;
+  gciData.forEach(r=>{
+    const mk = gciMonthKey(r.tanggal);
+    if(!mk) return;
+    const inCur = cs.has(mk), inPrev = ps.has(mk);
+    if(!inCur && !inPrev) return;
+    const name = r.marketing || '(Tanpa Marketing)';
+    const k = saNorm(name);
+    const tgt = inCur ? cur : prev;
+    if(inPrev) prevRows++;
+    if(!tgt[k]) tgt[k] = { key:name, leads:0, booking:0, nominal:0, byMonth:{} };
+    if(!tgt[k].byMonth[mk]) tgt[k].byMonth[mk] = { leads:0, booking:0, nominal:0 };
+    if(classifyGciStatus(r)==='booking'){
+      const nom = Number(r.nominalBookingSpr)||0;
+      tgt[k].booking++; tgt[k].nominal += nom;
+      tgt[k].byMonth[mk].booking++; tgt[k].byMonth[mk].nominal += nom;
+    } else { tgt[k].leads++; tgt[k].byMonth[mk].leads++; }
+  });
+  return { cur, prev, prevRows };
+}
+function saMonthSpan(a, b){          // daftar bulan a..b (inklusif), maks 60
+  if(a>b){ const t=a; a=b; b=t; }
+  const out = []; let k = a;
+  while(k<=b && out.length<60){ out.push(k); k = saMonthAdd(k,1); }
+  return out;
+}
+function saMonthAdd(key, n){
+  const p = key.split('-').map(Number);
+  const d = new Date(p[0], p[1]-1+n, 1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+var bmtLast = '';
+function renderBmTicker(){
+  const box = document.getElementById('bm-ticker'), tr = document.getElementById('bmt-track');
+  const mk = dashboardGciMonthKey();
+  const months = mk ? [mk] : Array.from(new Set(gciData.map(r=>gciMonthKey(r.tanggal)).filter(Boolean))).sort();
+  const sales = Array.isArray(state.salesAktif) ? state.salesAktif : [];
+  if(!sales.length || !months.length){ box.classList.add('hidden'); bmtLast=''; return; }
+  const n = months.length, from = months[0];
+  const range = { months, prevMonths: saMonthSpan(saMonthAdd(from,-n), saMonthAdd(from,-1)) };
+  const label = n===1 ? gciMonthLabel(from) : gciMonthLabel(from)+' \u2013 '+gciMonthLabel(months[n-1]);
+  const groups = {};
+  saBuildRows(range).forEach(r=>{
+    const kcp = String(r.s.kcp||'').trim() || '(Tanpa KCP)', bm = String(r.s.bm||'').trim() || '(Tanpa BM)';
+    const g = groups[saNorm(kcp)+'|'+saNorm(bm)] || (groups[saNorm(kcp)+'|'+saNorm(bm)] = { kcp, name:bm, key:saNorm(bm), rows:[] });
+    g.rows.push(r);
+  });
+  const items = Object.values(groups).sort((a,b)=>a.kcp.localeCompare(b.kcp,'id') || a.name.localeCompare(b.name,'id')).map(b=>{
+    const agg = kcpAgg(b.rows), t = kcpBmTarget(b.rows, b.key, months);
+    if(t.manual){ agg.target = t.target; agg.bookTgt = agg.booking; }
+    kcpFinish(agg);
+    const reco = kcpTrainingReco(b.rows, agg);
+    let text = reco.good ? 'kinerja tim sudah baik, lanjutkan sharing best practice'
+      : reco.items.map(it=>'<b style="color:'+(it.prio===1?'#b91c1c':'#b45309')+'">'+escapeHtml(it.title)+'</b> ('+escapeHtml(it.why.join('; '))+')').join(', ');
+    const tr = state.kcpTrainerReco && state.kcpTrainerReco[label+'|'+b.key];
+    if(tr && ((tr.modules&&tr.modules.length) || tr.note))
+      text += ' | <b style="color:#15803d">Sales Trainer:</b> '+escapeHtml([(tr.modules||[]).join(', '), tr.note].filter(Boolean).join(' - '));
+    return '<span class="bmt-item"><b>BM '+escapeHtml(b.name)+'</b> ['+escapeHtml(b.kcp)+']: '+text+'</span>';
+  }).join('') + '<span class="bmt-item">Periode: '+escapeHtml(label)+'</span>';
+  box.classList.remove('hidden');
+  if(items === bmtLast) return;  /* jangan ulang animasi saat refresh tanpa perubahan */
+  bmtLast = items;
+  box.style.setProperty('--bmt-min', box.querySelector('.bmt-view').clientWidth+'px');
+  tr.innerHTML = '<div class="bmt-group">'+items+'</div><div class="bmt-group" aria-hidden="true">'+items+'</div>';
+  box.style.setProperty('--bmt-dur', Math.max(15, tr.firstChild.offsetWidth/60)+'s');
+}
+
 function renderAll(){
   renderFilters();
   const m = computeKpis(selectedWeek);
@@ -2041,6 +2277,7 @@ function renderAll(){
   renderKpiScore({ agenda:m.agenda, training:m.training, closing:m.closing, apply:m.apply, impact:m.impact, lengkap:m.lengkap, fltl:m.fltl, sc:m.sc });
   renderPrevMonthChip();
   try{ renderKcpMind(); }catch(e){ console.warn(e); }
+  try{ renderBmTicker(); }catch(e){ console.warn(e); }
 }
 
 /* ---------- Skor KPI bulan sebelumnya (historis) ---------- */

@@ -13189,6 +13189,201 @@ async function exportSalesAktifExcel(){
 
 /* ===================== PENCAPAIAN PER KCP ===================== */
 // Memakai periode & perhitungan yang sama dengan Sales Aktif (saBuildRows), dikelompokkan per KCP lalu per BM.
+/* ===== Rekomendasi training per BM =====
+   Aturan otomatis dari pencapaian tim BM pada periode terpilih. Ubah angka di KCP_RECO untuk menyesuaikan ambang. */
+var KCP_RECO = {
+  minSudahPct: 60,        // % sales sudah jualan di bawah ini -> rekomendasi Product Knowledge & Wake The Giant
+  minProspekPerSales: 3,  // rata-rata prospek (leads+booking) per sales di bawah ini -> Teknik Penawaran
+  minKonversi: 30,        // konversi booking/prospek (%) di bawah ini -> Follow Up & Closing
+  minKpi: 100,            // KPI (%) di bawah ini -> Teknik Closing
+  shareTurun: 0.4,        // porsi sales yang booking-nya turun -> Wake The Giant
+  shareBaru: 0.4,         // porsi sales masa kerja < 3 bulan -> materi dasar
+  maxTampil: 4
+};
+function kcpFindModule(keyword){
+  const k = keyword.toLowerCase();
+  const m = (typeof MODULES!=='undefined' ? MODULES : []).find(x=>String(x.title||'').toLowerCase().indexOf(k)>-1);
+  return m ? m.title : null;
+}
+function kcpTrainingReco(rows, agg){
+  const n = rows.length;
+  if(!n) return { items:[], good:false };
+  const C = KCP_RECO, map = {};
+  const add = (kw, label, prio, why)=>{
+    const t = kcpFindModule(kw) || label;
+    const e = map[t] || (map[t] = { title:t, prio:9, why:[] });
+    e.prio = Math.min(e.prio, prio);
+    if(e.why.indexOf(why)<0) e.why.push(why);
+  };
+  const pctSudah = Math.round((agg.sudah/n)*100);
+  const prospek = agg.leads + agg.booking;
+  const perSales = prospek/n;
+  const konv = prospek ? Math.round((agg.booking/prospek)*100) : 0;
+  const withGrowth = rows.filter(r=>r.growth);
+  const turun = rows.filter(r=>r.growth==='turun').length;
+  const baru = rows.filter(r=>r.kat && r.kat.order<=2).length;
+  const fmt = v=>String(Math.round(v*10)/10).replace('.', ',');
+  if(pctSudah < C.minSudahPct){
+    const hi = pctSudah < C.minSudahPct/2 ? 1 : 2;
+    const why = `hanya ${pctSudah}% sales sudah jualan (${agg.sudah}/${n})`;
+    add('product knowledge','Product Knowledge RSP',hi,why);
+    add('wake the giant','Wake The Giant',2,why);
+  }
+  if(perSales < C.minProspekPerSales){
+    const why = `rata-rata ${fmt(perSales)} prospek per sales`;
+    add('penawaran','Teknik Penawaran Online dan Offline',1,why);
+    add('application system','Marketing Application System',2,why);
+  }
+  if(prospek >= n && konv < C.minKonversi){
+    const why = `konversi prospek ke booking ${konv}%`;
+    add('follow up','Teknik Follow Up',1,why);
+    add('closing','Teknik Closing',2,why);
+  }
+  if(agg.kpi!=null && agg.kpi < C.minKpi){
+    add('closing','Teknik Closing',1,`KPI ${fmt(agg.kpi)}% dari target`);
+  }
+  if(withGrowth.length && turun/withGrowth.length >= C.shareTurun){
+    add('wake the giant','Wake The Giant',1,`${turun} sales booking-nya turun dari periode pembanding`);
+  }
+  if(baru/n >= C.shareBaru){
+    const why = `${baru} dari ${n} sales masa kerja di bawah 3 bulan`;
+    add('rumah ningrat','Marketing Rumah Ningrat',2,why);
+    add('company profile','Company Profile RSP',2,why);
+  }
+  const items = Object.keys(map).map(k=>map[k]).sort((a,b)=>a.prio-b.prio || b.why.length-a.why.length).slice(0, C.maxTampil);
+  return { items, good: !items.length };
+}
+function kcpRecoRow(b, hasPeriode){
+  if(!hasPeriode) return '';
+  const r = kcpTrainingReco(b.rows||[], b.agg);
+  let inner;
+  if(r.good){
+    inner = '<span class="badge badge-green"><i class="fa-solid fa-circle-check"></i>Kinerja tim sudah baik</span> <span class="text-slate-400">Tidak ada training mendesak; cukup sharing best practice &amp; training lanjutan.</span>';
+  } else {
+    inner = r.items.map(it=>`<span class="inline-block mr-3 mb-1"><span class="badge ${it.prio===1?'badge-red':'badge-amber'}" title="${it.prio===1?'Prioritas tinggi':'Prioritas sedang'}"><i class="fa-solid fa-graduation-cap"></i>${escapeHtml(it.title)}</span> <span class="text-slate-400">${escapeHtml(it.why.join('; '))}</span></span>`).join('');
+  }
+  const ai = kcpAiList.push(b) - 1;
+  const cached = kcpAiCacheGet(b);
+  const aiBox = cached
+    ? kcpAiHtml(cached.text) + ' <a href="#" class="text-emerald-700 underline" onclick="event.preventDefault();kcpAiReco('+ai+',true)">Buat ulang</a>'
+    : '<button type="button" class="btn-ghost !px-2 !py-1 text-[11px]" onclick="kcpAiReco('+ai+')"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Rekomendasi AI</button>';
+  return `<tr class="border-b bg-slate-50" style="border-color:var(--line)"><td></td><td colspan="10" class="py-2 pr-3 pl-6 text-[11px]"><span class="font-bold text-slate-500 mr-2"><i class="fa-solid fa-lightbulb mr-1"></i>Rekomendasi training BM ${escapeHtml(b.name)} (aturan otomatis):</span>${inner}<div id="kcp-ai-${ai}" class="mt-2 pt-2 border-t" style="border-color:var(--line)">${aiBox}</div><div id="kcp-tr-${ai}" class="mt-2 pt-2 border-t" style="border-color:var(--line)">${kcpTrHtml(ai)}</div></td></tr>`;
+}
+/* ===== Rekomendasi training per BM oleh AI (lewat Proxy AI yang sama dengan fitur AI lain) =====
+   Data yang dikirim hanya ringkasan angka tim BM (tanpa nama sales). Hasil di-cache per BM per periode per hari. */
+/* ===== Rekomendasi training dari Sales Trainer (manual) per BM per periode =====
+   Disimpan di state.kcpTrainerReco[periode|BM] = { modules:[judul], note, date } dan ikut tersimpan ke cloud. */
+var kcpTrMods = [];
+function kcpTrGet(b){
+  const st = state.kcpTrainerReco && state.kcpTrainerReco[kcpAiKey(b)];
+  return (st && ((st.modules&&st.modules.length) || st.note)) ? st : null;
+}
+function kcpTrHtml(i){
+  const b = kcpAiList[i]; if(!b) return '';
+  const st = kcpTrGet(b);
+  if(!st) return '<button type="button" class="btn-ghost !px-2 !py-1 text-[11px]" onclick="kcpTrEdit('+i+')"><i class="fa-solid fa-user-pen mr-1"></i>Tambah rekomendasi Sales Trainer</button>';
+  const chips = (st.modules||[]).map(t=>`<span class="badge badge-green mr-1 mb-1"><i class="fa-solid fa-graduation-cap"></i>${escapeHtml(t)}</span>`).join('');
+  return `<span class="font-bold text-slate-500"><i class="fa-solid fa-user-tie mr-1"></i>Rekomendasi Sales Trainer:</span><div class="mt-1">${chips}</div>`
+    + (st.note ? `<div class="mt-1 text-slate-600" style="white-space:normal;line-height:1.5">${escapeHtml(st.note).replace(/\n/g,'<br>')}</div>` : '')
+    + `<a href="#" class="text-emerald-700 underline" onclick="event.preventDefault();kcpTrEdit(${i})">Ubah</a>`;
+}
+function kcpTrEdit(i){
+  const b = kcpAiList[i]; if(!b) return;
+  const box = document.getElementById('kcp-tr-'+i); if(!box) return;
+  const st = kcpTrGet(b) || { modules:[], note:'' };
+  kcpTrMods = (typeof MODULES!=='undefined'?MODULES:[]).map(m=>m.title);
+  const checks = kcpTrMods.map((t,k)=>`<label class="inline-flex items-center gap-1 mr-3 mb-1 cursor-pointer"><input type="checkbox" class="kcp-tr-chk-${i}" value="${k}" ${st.modules.indexOf(t)>-1?'checked':''}> ${escapeHtml(t)}</label>`).join('');
+  box.innerHTML = `<span class="font-bold text-slate-500"><i class="fa-solid fa-user-pen mr-1"></i>Rekomendasi Sales Trainer untuk BM ${escapeHtml(b.name)} (${escapeHtml(saPeriodeRange().label)})</span>
+    <div class="mt-1">${checks}</div>
+    <textarea id="kcp-tr-note-${i}" class="field mt-1 w-full" rows="2" placeholder="Catatan / alasan / fokus training (opsional)">${escapeHtml(st.note||'')}</textarea>
+    <div class="mt-1 flex gap-2"><button type="button" class="btn-primary !px-3 !py-1 text-[11px]" onclick="kcpTrSave(${i})">Simpan</button>
+    <button type="button" class="btn-ghost !px-3 !py-1 text-[11px]" onclick="kcpTrCancel(${i})">Batal</button>
+    ${kcpTrGet(b)?`<button type="button" class="btn-ghost !px-3 !py-1 text-[11px] !text-red-600" onclick="kcpTrDelete(${i})">Hapus</button>`:''}</div>`;
+}
+function kcpTrCancel(i){ const box = document.getElementById('kcp-tr-'+i); if(box) box.innerHTML = kcpTrHtml(i); }
+function kcpTrSave(i){
+  const b = kcpAiList[i]; if(!b) return;
+  const modules = Array.from(document.querySelectorAll('.kcp-tr-chk-'+i)).filter(x=>x.checked).map(x=>kcpTrMods[Number(x.value)]);
+  const note = (document.getElementById('kcp-tr-note-'+i).value||'').trim();
+  if(!state.kcpTrainerReco || typeof state.kcpTrainerReco!=='object') state.kcpTrainerReco = {};
+  if(!modules.length && !note){ delete state.kcpTrainerReco[kcpAiKey(b)]; }
+  else state.kcpTrainerReco[kcpAiKey(b)] = { modules, note, date: toYMD(new Date()) };
+  saveState();
+  kcpTrCancel(i);
+  toast('Rekomendasi Sales Trainer tersimpan');
+}
+function kcpTrDelete(i){
+  const b = kcpAiList[i]; if(!b) return;
+  if(state.kcpTrainerReco) delete state.kcpTrainerReco[kcpAiKey(b)];
+  saveState();
+  kcpTrCancel(i);
+  toast('Rekomendasi Sales Trainer dihapus');
+}
+var kcpAiList = [];
+function kcpAiKey(b){ return saPeriodeRange().label + '|' + b.key; }
+function kcpAiCacheGet(b){
+  const c = state.aiInsightCache && state.aiInsightCache.kcp && state.aiInsightCache.kcp[kcpAiKey(b)];
+  return (c && c.date===toYMD(new Date()) && c.text) ? c : null;
+}
+function kcpAiHtml(text){
+  return '<span class="font-bold text-emerald-700"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Rekomendasi AI:</span><div class="mt-1 text-slate-600" style="white-space:normal;line-height:1.5">'+escapeHtml(text).replace(/\n/g,'<br>')+'</div>';
+}
+function kcpAiSummary(b){
+  const rg = saPeriodeRange(), a = b.agg, rows = b.rows||[], n = rows.length;
+  const prospek = a.leads + a.booking;
+  const konv = prospek ? Math.round(a.booking/prospek*100) : 0;
+  const lines = [];
+  lines.push(`BM: ${b.name}. Periode: ${rg.label}. Pembanding growth: ${rg.prevLabel}.`);
+  lines.push(`Tim: ${n} sales aktif, ${a.sudah} sudah jualan (${a.pctSudah}%), ${n-a.sudah} belum punya booking.`);
+  lines.push(`Leads ${a.leads}, booking ${a.booking}, total prospek ${prospek}, konversi prospek ke booking ${konv}%. Rata-rata prospek per sales ${n?Math.round(prospek/n*10)/10:0}.`);
+  lines.push(`Target booking ${a.target||'-'}, KPI ${a.kpi==null?'-':a.kpi+'%'}.`);
+  const wg = rows.filter(r=>r.growth), turun = rows.filter(r=>r.growth==='turun').length, naik = rows.filter(r=>r.growth==='growth').length;
+  if(wg.length) lines.push(`Dibanding periode pembanding: ${naik} sales naik, ${turun} sales turun, ${wg.length-naik-turun} stabil/nol.`);
+  const baru = rows.filter(r=>r.kat && r.kat.order<=2).length;
+  lines.push(`Sales dengan masa kerja di bawah 3 bulan: ${baru} dari ${n}.`);
+  // per SPV
+  const spvs = {};
+  rows.forEach(r=>{
+    const k = String(r.s.mentor||'').trim() || '(Tanpa SPV)';
+    const x = spvs[k] || (spvs[k] = { n:0, sudah:0, leads:0, booking:0 });
+    x.n++; if(r.status==='sudah') x.sudah++; x.leads += r.leads; x.booking += r.booking;
+  });
+  lines.push('Per SPV: ' + Object.keys(spvs).map(k=>`${k} (${spvs[k].n} sales, ${spvs[k].sudah} sudah jualan, ${spvs[k].leads} leads, ${spvs[k].booking} booking)`).join('; ') + '.');
+  // progres training anggota tim yang terdaftar sebagai peserta
+  const parts = rows.map(r=>findParticipantByUsername(r.s.username)).filter(Boolean);
+  if(parts.length){
+    const wm = wajibModules();
+    const avgProg = Math.round(parts.reduce((t,x)=>t+overallProgressPct(x),0)/parts.length);
+    lines.push(`Anggota tim yang terdaftar sebagai peserta training: ${parts.length} dari ${n}. Rata-rata progres modul wajib ${avgProg}%.`);
+    lines.push('Penyelesaian modul wajib (jumlah peserta tim yang selesai 100%): ' + wm.map(m=>`${m.title} ${parts.filter(x=>moduleCompletionPct(x,m)===100).length}/${parts.length}`).join('; ') + '.');
+    const sc = parts.map(x=>avgQuizScore(x)).filter(v=>typeof v==='number' && !isNaN(v));
+    if(sc.length) lines.push(`Rata-rata skor kuis peserta tim: ${Math.round(sc.reduce((t,v)=>t+v,0)/sc.length)}.`);
+  } else {
+    lines.push('Belum ada anggota tim ini yang tercatat sebagai peserta training di aplikasi.');
+  }
+  const trs = kcpTrGet(b);
+  if(trs) lines.push('Rekomendasi Sales Trainer (manual) untuk BM ini: ' + (trs.modules||[]).join(', ') + (trs.note ? '. Catatan: '+trs.note : '') + '.');
+  lines.push('Daftar modul training yang tersedia: ' + (typeof MODULES!=='undefined'?MODULES:[]).map(m=>m.title).join('; ') + '.');
+  return lines.join('\n');
+}
+async function kcpAiReco(i, force){
+  const b = kcpAiList[i]; if(!b) return;
+  const box = document.getElementById('kcp-ai-'+i); if(!box) return;
+  const cached = !force && kcpAiCacheGet(b);
+  if(cached){ box.innerHTML = kcpAiHtml(cached.text); return; }
+  box.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1"></i>AI sedang menganalisis tim BM '+escapeHtml(b.name)+'...';
+  try{
+    const sys = 'Kamu adalah konsultan training sales properti internal. Berdasarkan ringkasan angka tim seorang Branch Manager (BM) dari user, rekomendasikan training yang paling dibutuhkan tim itu. Aturan: (1) pilih maksimal 4 modul HANYA dari "Daftar modul training yang tersedia", urutkan dari prioritas tertinggi; (2) tiap modul tulis 1 baris berformat "- Nama modul (Prioritas Tinggi/Sedang): alasan singkat yang menyebut angka dari data"; (3) tutup dengan 1 kalimat saran tindak lanjut (mis. fokus ke SPV tertentu atau sales yang belum jualan); (4) jangan mengarang data yang tidak ada, kalau data kurang katakan apa adanya; (5) Bahasa Indonesia, ringkas, tanpa markdown/heading.';
+    const reply = await callAI([{ role:'user', content: kcpAiSummary(b) }], sys);
+    if(!state.aiInsightCache) state.aiInsightCache = { dashboard:null, peserta:{} };
+    if(!state.aiInsightCache.kcp) state.aiInsightCache.kcp = {};
+    state.aiInsightCache.kcp[kcpAiKey(b)] = { date: toYMD(new Date()), text: reply };
+    saveState();
+    box.innerHTML = kcpAiHtml(reply) + ' <a href="#" class="text-emerald-700 underline" onclick="event.preventDefault();kcpAiReco('+i+',true)">Buat ulang</a>';
+  }catch(e){
+    box.innerHTML = '<span class="text-red-600">⚠️ '+escapeHtml(e.friendly||e.message)+'</span> <button type="button" class="btn-ghost !px-2 !py-1 text-[11px]" onclick="kcpAiReco('+i+')">Coba lagi</button>';
+  }
+}
 var kcpOpen = {};
 var kcpRowsCache = [];
 function applyKcpFilter(){
@@ -13312,7 +13507,7 @@ function renderPencapaianKcp(){
       if(t.manual){ agg.target = t.target; agg.bookTgt = agg.booking; agg.manual = true; }
       else agg.manual = false;
       kcpFinish(agg);
-      return { key:b, name:g.bms[b].name, agg };
+      return { key:b, name:g.bms[b].name, agg, rows:g.bms[b].rows };
     }).sort((x,y)=>y.agg.booking-x.agg.booking || x.name.localeCompare(y.name,'id'));
     g.agg.target = g.bmList.reduce((t,b)=>t+b.agg.target,0);
     g.agg.bookTgt = g.bmList.reduce((t,b)=>t+b.agg.bookTgt,0);
@@ -13324,6 +13519,7 @@ function renderPencapaianKcp(){
   });
   kcpRowsCache = list;
   kcpBmCache = [];
+  kcpAiList = [];
 
   document.getElementById('kcp-table-head').innerHTML =
     '<th class="py-2 pr-3 font-bold">No</th><th class="py-2 pr-3 font-bold">KCP</th><th class="py-2 pr-3 font-bold text-center">BM</th>'
@@ -13356,6 +13552,7 @@ function renderPencapaianKcp(){
     if(open) g.bmList.forEach(b=>{
       const idx = kcpBmCache.push({ key:b.key, name:b.name, target:b.agg.target }) - 1;
       html += rowHtml('BM '+b.name, b.agg, { sub:true, cls:'bg-slate-50', bmIdx:idx });
+      html += kcpRecoRow(b, hasPeriode);
     });
   });
   if(list.length>1){
