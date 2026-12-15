@@ -301,6 +301,20 @@ main{min-width:0}
       </div>
     </div>
 
+    <div class="card p-4 pl-5 kpi-card" id="sp3k-card" style="--accent:#7c3aed" onclick="sp3kOpen('all')" title="Klik untuk lihat total SP3K per KCP & per Project">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:#f3e8ff;color:#7c3aed"><i class="fa-solid fa-file-circle-check"></i></div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold uppercase tracking-wide" style="color:var(--muted)">Pencapaian SP3K</p>
+            <p id="sp3k-sub" class="text-[11px]" style="color:var(--muted)">Memuat data…</p>
+          </div>
+        </div>
+        <div id="sp3k-stats" class="flex items-center gap-5 ml-auto"></div>
+        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+      </div>
+    </div>
+
 
     <div class="card p-5 hidden" id="sj-card" style="contain:inline-size">
       <p class="text-sm font-bold">Sales Aktif</p>
@@ -1203,34 +1217,79 @@ function ensureKpiConfig(){
     }
   });
 }
-function kpiScoreForAchv(key, achv){
+/* ===== KPI DINAMIS PER BULAN =====
+   state.kpiConfig.months['YYYY-MM'] = { use:{key:bool}, show:{key:bool}, indicators:{key:{target,weight,maxScore,tiers}} }
+   Bulan tanpa pengaturan sendiri otomatis mengikuti bulan tersimpan terdekat sebelumnya, atau default (semua KPI aktif). */
+function kpiCtxMonth(){
+  try{ return resumeMonthKeyFromFilters(); }
+  catch(e){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+}
+function kpiMonths(){
   ensureKpiConfig();
-  const maxScore = kpiMaxScoreFor(key);
+  if(!state.kpiConfig.months || typeof state.kpiConfig.months!=='object' || Array.isArray(state.kpiConfig.months)) state.kpiConfig.months = {};
+  return state.kpiConfig.months;
+}
+function kpiResolveMonth(mk){
+  const months = kpiMonths();
+  if(months[mk]) return { src:mk, own:true, cfg:months[mk] };
+  const prev = Object.keys(months).filter(function(k){ return k < mk; }).sort().pop();
+  return prev ? { src:prev, own:false, cfg:months[prev] } : { src:null, own:false, cfg:null };
+}
+function kpiIndCfg(key, mk){
+  const r = kpiResolveMonth(mk || kpiCtxMonth());
+  const g = state.kpiConfig.indicators[key];
+  const c = r.cfg && r.cfg.indicators && r.cfg.indicators[key];
+  if(c && typeof c==='object'){
+    if(typeof c.target!=='number') c.target = g.target;
+    if(typeof c.weight!=='number') c.weight = g.weight;
+    if(typeof c.maxScore!=='number') c.maxScore = g.maxScore;
+    if(!Array.isArray(c.tiers) || !c.tiers.length) c.tiers = g.tiers.map(function(t){ return {...t}; });
+    return c;
+  }
+  return g;
+}
+function kpiIsUsed(key, mk){
+  const r = kpiResolveMonth(mk || kpiCtxMonth());
+  return !(r.cfg && r.cfg.use && r.cfg.use[key]===false);
+}
+function kpiIsShown(key, mk){
+  const r = kpiResolveMonth(mk || kpiCtxMonth());
+  return !(r.cfg && r.cfg.show && r.cfg.show[key]===false);
+}
+function kpiMonthLabel(mk){
+  const p = String(mk||'').split('-'); const mi = parseInt(p[1],10)-1;
+  return (MONTH_NAMES_ID[mi]||p[1]) + ' ' + p[0];
+}
+function kpiScoreForAchv(key, achv, mk){
+  ensureKpiConfig();
+  const maxScore = kpiMaxScoreFor(key, mk);
   if(state.kpiConfig.method === 'proportional'){
     return Math.max(0, Math.min(maxScore, Math.round((achv/100)*maxScore*100)/100));
   }
-  const tiers = [...state.kpiConfig.indicators[key].tiers].sort((a,b)=>a.minAchv-b.minAchv);
+  const tiers = [...kpiIndCfg(key, mk).tiers].sort(function(a,b){ return a.minAchv-b.minAchv; });
   let score = 0;
-  tiers.forEach(t=>{ if(achv >= t.minAchv) score = t.score; });
+  tiers.forEach(function(t){ if(achv >= t.minAchv) score = t.score; });
   return score;
 }
-function kpiMaxScoreFor(key){
+function kpiMaxScoreFor(key, mk){
   ensureKpiConfig();
-  const cfg = state.kpiConfig.indicators[key];
+  const cfg = kpiIndCfg(key, mk);
   if(state.kpiConfig.method === 'proportional') return cfg.maxScore;
-  return Math.max(0, ...cfg.tiers.map(t=>t.score));
+  return Math.max(0, ...cfg.tiers.map(function(t){ return t.score; }));
 }
-function computeKpiRows(pctMap){
+// includeUnused=true dipakai modal pengaturan; default hanya KPI yang dipakai di bulan tsb.
+function computeKpiRows(pctMap, includeUnused, mk){
   ensureKpiConfig();
-  return KPI_INDICATORS.map(ind=>{
-    const cfg = state.kpiConfig.indicators[ind.key];
+  mk = mk || kpiCtxMonth();
+  return KPI_INDICATORS.filter(function(ind){ return includeUnused || kpiIsUsed(ind.key, mk); }).map(function(ind){
+    const cfg = kpiIndCfg(ind.key, mk);
     const actual = pctMap[ind.key] || 0;
     const target = cfg.target || 0;
     const achv = target>0 ? Math.round((actual/target)*1000)/10 : (actual>0 ? 100 : 0);
-    const score = kpiScoreForAchv(ind.key, achv);
+    const score = kpiScoreForAchv(ind.key, achv, mk);
     const weight = cfg.weight || 0;
     const result = Math.round(score*(weight/100)*1000)/1000;
-    return { ...ind, actual, target, weight, achv, score, result, maxScore: kpiMaxScoreFor(ind.key) };
+    return { ...ind, actual, target, weight, achv, score, result, maxScore: kpiMaxScoreFor(ind.key, mk), used: kpiIsUsed(ind.key, mk), shown: kpiIsShown(ind.key, mk) };
   });
 }
 function renderKpiScore(pctMap){
@@ -1259,27 +1318,32 @@ function renderKpiCards(m){
     ['fltl','% Feedback ditindaklanjuti', m.fltl, m.sub.fltl],
     ['sc','% Support coaching lapangan', m.sc, m.sub.sc]
   ];
-  document.getElementById('kpi-cards').innerHTML = cards.map(function(c){
+  const __mk = kpiCtxMonth();
+  const shownCards = cards.filter(function(c){ return kpiIsShown(c[0], __mk); });
+  document.getElementById('kpi-cards').innerHTML = shownCards.map(function(c){
     const key=c[0], t=c[1], v=c[2], sub=c[3];
     const col = kpiColor(v);
     const clickable = true;
     return '<div class="card p-3.5 pl-4 flex items-center gap-3'+(clickable?' kpi-card':'')+'" style="--accent:'+col+'"'+(clickable?' onclick="openKpiDetail(\''+key+'\')"':'')+'>'
       + donutHtml(v, col)
       + '<div class="min-w-0 flex-1"><p class="text-[10px] font-bold uppercase tracking-wide" style="color:var(--muted)">'+t+'</p>'
-      + '<p class="text-[10px] mt-0.5 truncate" style="color:var(--muted);opacity:.75" title="'+escapeHtml(sub)+'">'+escapeHtml(sub)+'</p></div>'
+      + '<p class="text-[10px] mt-0.5 truncate" style="color:var(--muted);opacity:.75" title="'+escapeHtml(sub)+'">'+escapeHtml(sub)+'</p>'
+      + (kpiIsUsed(key, __mk) ? '' : '<p class="text-[9px] font-bold mt-1" style="color:var(--muted)">Tidak masuk skor bulan ini</p>')
+      + '</div>'
       + (clickable?'<i class="fa-solid fa-chevron-right text-[10px] "></i>':'')+'</div>';
   }).join('');
-  const score = [m.agenda,m.training,m.closing,m.impact,m.apply,m.fltl,m.sc].filter(function(x){return x>0;}).length;
-  document.getElementById('score-label').textContent = 'Indikator terisi '+score+'/7';
+  const __k7 = ['agenda','training','closing','impact','apply','fltl','sc'].filter(function(k){ return kpiIsShown(k, __mk); });
+  const score = __k7.filter(function(k){ return m[k]>0; }).length;
+  document.getElementById('score-label').textContent = 'Indikator terisi '+score+'/'+__k7.length;
 
   const hints = [];
-  if(m.agenda===0 && m.counts.agenda===0)
+  if(kpiIsShown('agenda', __mk) && m.agenda===0 && m.counts.agenda===0)
     hints.push('<b>Agenda 0%</b> — belum ada jadwal rutin (agendaRecurring) di cloud untuk periode ini.');
-  else if(m.agenda===0)
+  else if(kpiIsShown('agenda', __mk) && m.agenda===0)
     hints.push('<b>Agenda 0%</b> — ada kegiatan wajib, belum ada yang status Selesai.');
-  if(m.training===0 && m.counts.parts>0)
+  if(kpiIsShown('training', __mk) && m.training===0 && m.counts.parts>0)
     hints.push('<b>Peserta 0%</b> — '+m.counts.parts+' peserta di filter, belum ada progress modul 100%.');
-  if(m.apply===0 && m.counts.tasks===0)
+  if(kpiIsShown('apply', __mk) && m.apply===0 && m.counts.tasks===0)
     hints.push('<b>Penerapan 0%</b> — belum ada task Tasklist Marketing di periode ini (sama seperti admin).');
   const hintEl = document.getElementById('zero-hint');
   if(hints.length){
@@ -1296,12 +1360,15 @@ function renderTrend(){
   const { series, blnName, tahunNum } = computeWeeklyKpiSeries();
   const labels = series.agenda.map(function(_,i){ return 'W'+(i+1); });
   document.getElementById('trend-sub').textContent = 'Week 1–'+labels.length+' · Batch 1–'+labels.length+' · '+blnName+' '+tahunNum;
+  const __tk = ['agenda','training','closing','impact','apply','fltl','sc'];
+  const __tmk = kpiCtxMonth();
+  const __tShown = function(x,i){ return kpiIsShown(__tk[i], __tmk); };
   const tbl = document.getElementById('trend-table');
   if(tbl){
     const rows = [
       ['Agenda', series.agenda], ['Peserta', series.training], ['Closing', series.closing],
       ['Dampak', series.impact], ['Penerapan', series.apply], ['Feedback', series.fltl], ['Coaching', series.sc]
-    ];
+    ].filter(__tShown);
     tbl.innerHTML = '<table class="w-full text-[11px]"><thead><tr class=" border-b" style="border-color:var(--line)">'
       + '<th class="text-left py-2 pr-2 font-semibold">Indikator</th>'
       + labels.map(l=>'<th class="text-center py-2 px-1 font-semibold">'+l+'</th>').join('')
@@ -1322,7 +1389,8 @@ function renderTrend(){
     { label:'Penerapan', data:series.apply, borderColor:'#ec4899', tension:.35, fill:false, borderWidth:2, pointRadius:3 },
     { label:'Feedback', data:series.fltl, borderColor:'#8b5cf6', tension:.35, fill:false, borderWidth:2, pointRadius:3 },
     { label:'Coaching', data:series.sc, borderColor:'#14b8a6', tension:.35, fill:false, borderWidth:2, pointRadius:3 }
-  ];
+  ].filter(__tShown);
+  const __shownKeys = __tk.filter(function(k){ return kpiIsShown(k, __tmk); });
   const ctx = document.getElementById('trend-chart');
   if(!ctx || typeof Chart==='undefined') return;
   if(trendChart) trendChart.destroy();
@@ -1334,7 +1402,7 @@ function renderTrend(){
       interaction:{ mode:'index', intersect:false },
       // Klik titik pada grafik -> buka rincian indikator tsb (asal persentasenya)
       onClick:function(evt, els, chart){
-        const keys = ['agenda','training','closing','impact','apply','fltl','sc'];
+        const keys = __shownKeys;
         const pts = chart.getElementsAtEventForMode(evt, 'nearest', { intersect:true }, true);
         if(pts.length && keys[pts[0].datasetIndex]) openKpiDetail(keys[pts[0].datasetIndex]);
       },
@@ -1413,9 +1481,13 @@ function emptyMsg(t){ return '<p class="text-sm text-center  py-6">'+t+'</p>'; }
 function openKpiScoreDetail(){
   if(!lastKpiM) return;
   const m = lastKpiM;
-  const rows = computeKpiRows({ agenda:m.agenda, training:m.training, closing:m.closing, apply:m.apply, impact:m.impact, lengkap:m.lengkap, fltl:m.fltl, sc:m.sc });
-  const total = rows.reduce(function(a,r){ return a+r.result; }, 0);
-  const maxTotal = rows.reduce(function(a,r){ return a+(r.maxScore*(r.weight/100)); }, 0);
+  const allUsedRows = computeKpiRows({ agenda:m.agenda, training:m.training, closing:m.closing, apply:m.apply, impact:m.impact, lengkap:m.lengkap, fltl:m.fltl, sc:m.sc });
+  const total = allUsedRows.reduce(function(a,r){ return a+r.result; }, 0);
+  const maxTotal = allUsedRows.reduce(function(a,r){ return a+(r.maxScore*(r.weight/100)); }, 0);
+  const rows = allUsedRows.filter(function(r){ return r.shown; });
+  const hiddenRows = allUsedRows.filter(function(r){ return !r.shown; });
+  const hiddenPts = hiddenRows.reduce(function(a,r){ return a+r.result; }, 0);
+  const hiddenMax = hiddenRows.reduce(function(a,r){ return a+(r.maxScore*(r.weight/100)); }, 0);
   const pm = dashboardMonthYear();
   setKpiDetailHeader('Rincian Skor KPI',
     trimNum(total)+' dari '+trimNum(maxTotal)+' poin · '+MONTH_NAMES_ID[pm.month]+' '+pm.year+(selectedWeek?' · W'+selectedWeek:' · Semua Week'));
@@ -1433,7 +1505,7 @@ function openKpiScoreDetail(){
       + '<td class="py-2 px-1 text-center ">'+trimNum(r.weight)+'%</td>'
       + '<td class="py-2 pl-1 text-center font-extrabold" style="color:var(--brand-600)">'+trimNum(r.result)+'</td>'
       + '</tr>';
-  }).join('');
+  }).join('') + (hiddenRows.length ? '<tr class="border-b" style="border-color:var(--line)"><td class="py-2 pr-2 font-semibold" colspan="5">Indikator lain (tidak ditampilkan)</td><td class="py-2 px-1 text-center "></td><td class="py-2 pl-1 text-center font-extrabold" style="color:var(--brand-600)">'+trimNum(hiddenPts)+' / '+trimNum(hiddenMax)+'</td></tr>' : '');
   document.getElementById('kpi-detail-body').innerHTML =
     '<p class="text-[11px]  mb-3">Tiap indikator: <b>Pencapaian</b> = Capaian ÷ Target. '+method+' <b>Poin</b> = Skor × Bobot. <b>Skor KPI</b> = jumlah poin semua indikator.</p>'
     + '<div class="overflow-x-auto"><table class="w-full text-[11px]"><thead><tr class=" border-b" style="border-color:var(--line)">'
@@ -1956,10 +2028,11 @@ function kcpNomToggle(e, el){
   ic.className = 'fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye') + ' text-[10px]';
 }
 function kcpNorm(v){ return String(v==null?'':v).trim().toLowerCase(); }
-function kcpAggNew(){ return { sales:0, sudah:0, leads:0, booking:0, nominal:0 }; }
+function kcpAggNew(){ return { sales:0, sudah:0, leads:0, booking:0, nominal:0, sp3k:0, sp3kNominal:0 }; }
 function kcpAggAdd(a, r){
   a.sales++; if(r.booking>0) a.sudah++;
   a.leads += r.leads; a.booking += r.booking; a.nominal += r.nominal;
+  a.sp3k += (r.sp3k||0); a.sp3kNominal += (r.sp3kNominal||0);
 }
 function kcpMindBuild(){
   const monthKey = dashboardGciMonthKey();
@@ -1970,12 +2043,13 @@ function kcpMindBuild(){
     if(monthKey && gciMonthKey(r.tanggal) !== monthKey) return;
     if(selectedWeek && weekFromDateStr(r.tanggal) !== selectedWeek) return;
     const u = kcpNorm(r.marketing); if(!u) return;
-    const x = per[u] || (per[u] = { leads:0, booking:0, nominal:0 });
+    const x = per[u] || (per[u] = { leads:0, booking:0, nominal:0, sp3k:0, sp3kNominal:0 });
     if(classifyGciStatus(r)==='booking'){ x.booking++; x.nominal += Number(r.nominalBookingSpr)||0; } else x.leads++;
   });
+  sp3kRowsEff().forEach(function(r){ const u = kcpNorm(r.mk); if(!u) return; const x = per[u] || (per[u] = { leads:0, booking:0, nominal:0, sp3k:0, sp3kNominal:0 }); x.sp3k++; });
   const total = kcpAggNew(), bms = {};
   mind.forEach(function(s){
-    const x = per[kcpNorm(s.username)] || { leads:0, booking:0, nominal:0 };
+    const x = per[kcpNorm(s.username)] || { leads:0, booking:0, nominal:0, sp3k:0, sp3kNominal:0 };
     kcpAggAdd(total, x);
     const bn = String(s.bm||'').trim() || '(Tanpa BM)', bk = kcpNorm(bn);
     const b = bms[bk] || (bms[bk] = { name:bn, agg:kcpAggNew(), spvs:{} });
@@ -1983,7 +2057,7 @@ function kcpMindBuild(){
     const sn = String(s.mentor||'').trim() || '(Tanpa SPV)', sk = kcpNorm(sn);
     const v = b.spvs[sk] || (b.spvs[sk] = { name:sn, agg:kcpAggNew(), sales:[] });
     kcpAggAdd(v.agg, x);
-    v.sales.push({ nama:s.nama||s.username||'-', booking:x.booking, leads:x.leads });
+    v.sales.push({ nama:s.nama||s.username||'-', booking:x.booking, leads:x.leads, sp3k:x.sp3k });
   });
   const sortFn = function(a,b){ return b.agg.booking-a.agg.booking || b.agg.leads-a.agg.leads || a.name.localeCompare(b.name,'id'); };
   const bmList = Object.keys(bms).map(function(k){
@@ -2006,13 +2080,14 @@ function renderKcpMind(){
   const t = c.total, pct = t.sales ? Math.round(t.sudah/t.sales*100) : 0;
   sub.textContent = c.bmList.length+' BM · '+t.sales+' sales · '+c.label;
   const stat = function(v,l,col){ return '<div class="text-center"><p class="text-lg font-extrabold leading-tight" style="color:'+col+'">'+v+'</p><p class="text-[9px] font-bold uppercase" style="color:var(--muted)">'+l+'</p></div>'; };
-  st.innerHTML = stat(t.leads,'Leads','#0369a1') + stat(t.booking,'Booking','#15803d') + stat(t.sudah+'/'+t.sales,'Sudah jualan ('+pct+'%)','#7c3aed') + stat(kcpNomHtml(t.nominal),'Nominal','#0e7c63');
+  st.innerHTML = stat(t.leads,'Leads','#0369a1') + stat(t.booking,'Booking','#15803d') + stat(t.sp3k,'SP3K','#7c3aed') + stat(t.sudah+'/'+t.sales,'Sudah jualan ('+pct+'%)','#7c3aed') + stat(kcpNomHtml(t.nominal),'Nominal','#0e7c63');
 }
 function kcpMindMini(a){
   const pct = a.sales ? Math.round(a.sudah/a.sales*100) : 0;
   return '<div class="flex items-center gap-4 text-center flex-shrink-0">'
     + '<div><p class="text-sm font-extrabold" style="color:#0369a1">'+a.leads+'</p><p class="text-[9px] uppercase font-bold" style="color:var(--muted)">Leads</p></div>'
     + '<div><p class="text-sm font-extrabold" style="color:#15803d">'+a.booking+'</p><p class="text-[9px] uppercase font-bold" style="color:var(--muted)">Booking</p></div>'
+    + '<div><p class="text-sm font-extrabold" style="color:#7c3aed">'+(a.sp3k||0)+'</p><p class="text-[9px] uppercase font-bold" style="color:var(--muted)">SP3K</p></div>'
     + '<div class="hidden sm:block"><p class="text-sm font-extrabold" style="color:#7c3aed">'+a.sudah+'/'+a.sales+'</p><p class="text-[9px] uppercase font-bold" style="color:var(--muted)">Jualan ('+pct+'%)</p></div></div>';
 }
 function kcpMindRender(){
@@ -2025,7 +2100,7 @@ function kcpMindRender(){
     return;
   }
   if(kcpMindView.level==='bm'){
-    setKpiDetailHeader('Pencapaian KCP MIND · per BM', c.label+' · '+t.sales+' sales · '+t.leads+' leads · '+t.booking+' booking · klik BM untuk lihat per SPV');
+    setKpiDetailHeader('Pencapaian KCP MIND · per BM', c.label+' · '+t.sales+' sales · '+t.leads+' leads · '+t.booking+' booking · '+t.sp3k+' SP3K · klik BM untuk lihat per SPV');
     body.innerHTML = c.bmList.map(function(b,i){
       return '<div class="cursor-pointer rounded-xl border hover:bg-slate-50 transition-colors" style="border-color:var(--line)" onclick="kcpMindOpenBm('+i+')">'
         + detailRow({ lead: avatarLead('#7c3aed', b.name), title: 'BM '+escapeHtml(b.name),
@@ -2040,7 +2115,7 @@ function kcpMindRender(){
     body.innerHTML = '<button type="button" class="da-nav mb-2" style="width:auto;padding:0 10px" onclick="kcpMindBack()"><i class="fa-solid fa-chevron-left mr-1"></i>Kembali ke per BM</button>'
       + b.spvList.map(function(v){
         const names = v.sales.slice().sort(function(x,y){ return y.booking-x.booking; }).map(function(x){
-          return escapeHtml(x.nama)+(x.booking?' ('+x.booking+')':'');
+          return escapeHtml(x.nama)+(x.booking?' ('+x.booking+(x.sp3k?' \u00b7 SP3K '+x.sp3k:'')+')':'');
         }).join(', ');
         return '<div class="rounded-xl border" style="border-color:var(--line)">'
           + detailRow({ lead: avatarLead('#0e7c63', v.name), title: 'SPV '+escapeHtml(v.name),
@@ -2056,6 +2131,151 @@ function kcpMindOpen(){
 }
 function kcpMindOpenBm(i){ kcpMindView = { level:'spv', bm:i }; kcpMindRender(); }
 function kcpMindBack(){ kcpMindView = { level:'bm', bm:null }; kcpMindRender(); }
+
+
+
+/* ===================== DATA SP3K (Resume SP3K) =====================
+   Sumber: Resume_SP3K.xlsx + mapping KCP MIND (Sales Aktif). Pembagian area berdasarkan PROJECT:
+   - Area KCP Irfan (MIND)        = project yang dipegang KCP MIND
+   - Luar area MIND, dijual MIND  = project di luar area, tapi marketing-nya sales KCP MIND (tetap masuk pencapaian KCP MIND)
+   - Luar area MIND, dijual lain  = project di luar area, marketing bukan sales KCP MIND */
+const SP3K_MIND_SEED = {"projects":["Pabedilan","RN Kayangan","RN Pejambon","TL Cempaka 2","Trusmiland 5","Trusmiland Caracas","Trusmiland Pamengkang"],"sales":["abdul7598","abi3462","afrendi7620","agus274","aisyah7924","aji4960","alia5013","amadea3895","andika9186","anori6944","cahyo4663","chika7231","deni7754","dewi4321","doni2073","dwi5003","fadhilah4575","fajar3149","farlha3304","fiko4980","fitri5413","galih3865","hamdan9236","helis","hilda8534","ibnu4154","intan1812","iqbal7169","jamaludin5977","juniarti4819","laura9382","maharani4087","muh8501","nabila4842","nafy5025","ni4232","novie768","novitalia4107","pevy4062","sandi4927","shauva4756","sholekhudin4496","sri8842","suhandi9159","sunenti4084","tati4469","tedi3176","winarti3406","ziddan4757"]};
+const SP3K_STORAGE_KEY = 'salespro_sp3k_v1';
+const SP3K_SEED = [{"blok":"A04","project":"RN Gegunung","nama":"Diyah Fazriyanti","tgl":"2026-12-15","bank":"BTN","mk":"ibnu4154","spv":"diki1338","bm":"nal","rm":"irfannudin"},{"blok":"D23","project":"RN Pejambon","nama":"SELA WATI","tgl":"2026-12-15","bank":"BTN","mk":"dani7349","spv":"diki1338","bm":"nal","rm":"irfannudin"},{"blok":"E28","project":"Indramayu 2 (Margadadi)","nama":"DAWIRI","tgl":"2026-12-12","bank":"BTN","mk":"indah4832","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"E42","project":"Indramayu 2 (Margadadi)","nama":"Haermanto","tgl":"2026-12-12","bank":"BTN","mk":"faqih7794","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"E35","project":"Indramayu 2 (Margadadi)","nama":"Susetya Hasta Dewantara","tgl":"2026-12-12","bank":"BTN","mk":"revena6623","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"O50","project":"Arjawinangun 1 Tahap 3","nama":"Dede Rosmayani","tgl":"2026-12-11","bank":"BTN","mk":"silvy4022","spv":"muhammad3699","bm":"yosfana6506","rm":"ical"},{"blok":"N27","project":"RN Tengah Tani","nama":"Febrian rinaldy","tgl":"2026-12-11","bank":"BTN","mk":"muh8501","spv":"tiar375","bm":"rendy","rm":"irfannudin"},{"blok":"O48","project":"Arjawinangun 1 Tahap 3","nama":"Furqonul Hakim / Elok Faiqoh Elistiyani","tgl":"2026-12-11","bank":"BTN","mk":"intan1812","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"D15","project":"RN Pejambon","nama":"FANNI NURDIANSYAH","tgl":"2026-12-11","bank":"BTN","mk":"amadea3895","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"I16","project":"RN Jayasampurna","nama":"AHMAD FAROKI","tgl":"2026-12-11","bank":"BTN","mk":"rosiana4234","spv":"nonspv","bm":"non_mm","rm":"ade1648"},{"blok":"E58","project":"Indramayu 2 (Margadadi)","nama":"Andi Muslim Bugis","tgl":"2026-12-10","bank":"BJB","mk":"revena6623","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"E62","project":"Indramayu 2 (Margadadi)","nama":"Herry Bachtiar","tgl":"2026-12-10","bank":"BTN","mk":"faqih7794","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"D31","project":"Trusmiland 5","nama":"Raka Aditya","tgl":"2026-12-10","bank":"BTN","mk":"novie768","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"D33","project":"Trusmiland 5","nama":"Ameliya","tgl":"2026-12-10","bank":"BTN","mk":"novie768","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"P13","project":"Arjawinangun 1 Tahap 3","nama":"Nur Kholifah","tgl":"2026-12-10","bank":"BTN","mk":"ibnu4154","spv":"diki1338","bm":"nal","rm":"irfannudin"},{"blok":"J33","project":"Pabedilan","nama":"Selamet Aprianto","tgl":"2026-12-10","bank":"BTN","mk":"deni7754","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"C49","project":"Arjawinangun ByPass","nama":"Surati Tripanca","tgl":"2026-12-10","bank":"BTN","mk":"ibnu4154","spv":"diki1338","bm":"nal","rm":"irfannudin"},{"blok":"O61","project":"Arjawinangun 1 Tahap 3","nama":"ALI RAHMAN","tgl":"2026-12-10","bank":"BTN","mk":"ni4232","spv":"tiar375","bm":"rendy","rm":"irfannudin"},{"blok":"I05","project":"RN Jayasampurna","nama":"Setia Cahya Sarlito Ridwan","tgl":"2026-12-10","bank":"BTN","mk":"monica8735","spv":"andi4241","bm":"ade1648","rm":"ade1648"},{"blok":"E65","project":"Indramayu 2 (Margadadi)","nama":"Naufal Muhammad Haffiz","tgl":"2026-12-10","bank":"BTN","mk":"marini4152","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"E27","project":"Indramayu 2 (Margadadi)","nama":"Santi Sardi","tgl":"2026-12-10","bank":"BTN","mk":"maharani4087","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"D32","project":"Trusmiland 5","nama":"Puji triyanto","tgl":"2026-12-09","bank":"BTN","mk":"muhamad4778","spv":"raka4823","bm":"yosfana6506","rm":"ical"},{"blok":"E01","project":"Trusmiland 5","nama":"MAHBUBAH JIYAUL AMANAH","tgl":"2026-12-09","bank":"BTN","mk":"sri8842","spv":"andimulya","bm":"nal","rm":"irfannudin"},{"blok":"I04","project":"Pabedilan","nama":"Munandik Fajar Hidayat","tgl":"2026-12-09","bank":"BTN","mk":"fitri5413","spv":"iwan923","bm":"wahyu34","rm":"irfannudin"},{"blok":"E46","project":"Indramayu 2 (Margadadi)","nama":"Rangga Saputra Perkasa","tgl":"2026-12-08","bank":"BTN","mk":"faqih7794","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"I44","project":"RN Jayasampurna","nama":"Siti Sarah","tgl":"2026-12-08","bank":"BTN","mk":"siti7251","spv":"andi4241","bm":"ade1648","rm":"ade1648"},{"blok":"N31","project":"RN Tengah Tani","nama":"PUTRA PERDI","tgl":"2026-12-07","bank":"BTN","mk":"hanif3017","spv":"","bm":"pupu","rm":"irfannudin"},{"blok":"A53","project":"RN Gegunung","nama":"Ardiyanto","tgl":"2026-12-07","bank":"BTN","mk":"musa3401","spv":"sony","bm":"johan4149","rm":"irfannudin"},{"blok":"O59","project":"Arjawinangun 1 Tahap 3","nama":"Sugiyanto","tgl":"2026-12-07","bank":"BTN","mk":"iqbal7169","spv":"tiar375","bm":"rendy","rm":"irfannudin"},{"blok":"B33","project":"RN Getasan","nama":"Saripa","tgl":"2026-12-07","bank":"BTN Syariah","mk":"cahyo4663","spv":"maulana803","bm":"rendy","rm":"irfannudin"},{"blok":"H31","project":"RN Kayangan","nama":"Samin","tgl":"2026-12-07","bank":"BTN","mk":"suhandi9159","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"A49","project":"RN Gegunung","nama":"HARISMAN","tgl":"2026-12-07","bank":"BTN","mk":"aisyah7924","spv":"","bm":"nal","rm":"irfannudin"},{"blok":"E60","project":"Indramayu 2 (Margadadi)","nama":"Riky Hafinudin","tgl":"2026-12-07","bank":"BTN","mk":"gina6604","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"I24","project":"RN Jayasampurna","nama":"ARYANDI DWI  S A P","tgl":"2026-12-07","bank":"BTN","mk":"siti7251","spv":"andi4241","bm":"ade1648","rm":"ade1648"},{"blok":"I03","project":"RN Jayasampurna","nama":"LUTFIAH QORI IMAMI","tgl":"2026-12-07","bank":"BTN","mk":"siti7251","spv":"andi4241","bm":"ade1648","rm":"ade1648"},{"blok":"E36","project":"Indramayu 2 (Margadadi)","nama":"Tato Riyanto","tgl":"2026-12-04","bank":"BTN","mk":"indah6605","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"D39","project":"RN Pejambon","nama":"Dina Auliviana","tgl":"2026-12-03","bank":"BTN","mk":"nabila4842","spv":"tiar375","bm":"rendy","rm":"irfannudin"},{"blok":"A15","project":"RN Gegunung","nama":"Syafira shelsabilla","tgl":"2026-12-03","bank":"BTN","mk":"fajar3149","spv":"kiki8350","bm":"pupu","rm":"irfannudin"},{"blok":"D12","project":"RN Pejambon","nama":"Rehan Sampul Anwar","tgl":"2026-12-03","bank":"BTN","mk":"sri8842","spv":"andimulya","bm":"nal","rm":"irfannudin"},{"blok":"O39","project":"Arjawinangun 1 Tahap 3","nama":"Barudin","tgl":"2026-12-03","bank":"BTN","mk":"ziddan4757","spv":"Andre2090","bm":"pupu","rm":"irfannudin"},{"blok":"B59","project":"RN Gegunung","nama":"JAYADI","tgl":"2026-12-03","bank":"BTN","mk":"indra4162","spv":"muhammad3699","bm":"yosfana6506","rm":"ical"},{"blok":"D02","project":"RN Pejambon","nama":"DEDE SUGIARTI","tgl":"2026-12-03","bank":"BTN","mk":"dewi4321","spv":"kiki8350","bm":"pupu","rm":"irfannudin"},{"blok":"E19","project":"Indramayu 2 (Margadadi)","nama":"Sri Utami Dewi","tgl":"2026-12-02","bank":"BTN Syariah","mk":"citra6238","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"B60","project":"RN Gegunung","nama":"SUHADI","tgl":"2026-12-02","bank":"BTN Syariah","mk":"hamdan9236","spv":"Andre2090","bm":"pupu","rm":"irfannudin"},{"blok":"E13","project":"Indramayu 2 (Margadadi)","nama":"Moh Reza Fauzi Firdaus","tgl":"2026-12-01","bank":"BTN Syariah","mk":"melinah4482","spv":"","bm":"arief7728","rm":"Non KCP"},{"blok":"E31","project":"RN Jayasampurna","nama":"DEDEN SATIA PERMANA","tgl":"2026-12-01","bank":"BTN","mk":"siti7251","spv":"andi4241","bm":"ade1648","rm":"ade1648"},{"blok":"I20","project":"RN Kayangan","nama":"Khaerul Ikhrom","tgl":"2026-11-28","bank":"BTN","mk":"tati4469","spv":"anri5885","bm":"nal","rm":"irfannudin"},{"blok":"G18","project":"Pabedilan","nama":"Naenis Saadah","tgl":"2026-11-28","bank":"BTN","mk":"deni7754","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"B36","project":"RN Majalengka 2","nama":"Sabrina Layali","tgl":"2026-11-27","bank":"BTN","mk":"iqbal7169","spv":"tiar375","bm":"rendy","rm":"irfannudin"},{"blok":"E47","project":"Indramayu 2 (Margadadi)","nama":"Dimas Maulana Sultan","tgl":"2026-11-27","bank":"BTN","mk":"sandi4927","spv":"iqbal663","bm":"pupu","rm":"irfannudin"},{"blok":"E43","project":"Indramayu 2 (Margadadi)","nama":"Ato","tgl":"2026-11-27","bank":"BTN","mk":"iis4763","spv":"nonspv","bm":"arief7728","rm":""},{"blok":"E54","project":"Indramayu 2 (Margadadi)","nama":"Saiful Alfarizi","tgl":"2026-11-25","bank":"BTN","mk":"mochamad7862","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"E38","project":"Indramayu 2 (Margadadi)","nama":"Carmin","tgl":"2026-11-25","bank":"BTN","mk":"fina4146","spv":"raka4823","bm":"yosfana6506","rm":"ical"},{"blok":"C18","project":"Indramayu 2 (Margadadi)","nama":"Sokib","tgl":"2026-11-24","bank":"BTN","mk":"ade4286","spv":"muhammad7641","bm":"johan4149","rm":""},{"blok":"B08","project":"RN Kendal","nama":"TRI MINARMI","tgl":"2026-11-24","bank":"BTN Syariah","mk":"mohamad4307","spv":"eko2518","bm":"non_mm","rm":"irfannudin"},{"blok":"A11","project":"RN Getasan","nama":"Fazri Pratama Indarwanto","tgl":"2026-11-24","bank":"BTN","mk":"shauva4756","spv":"maulana803","bm":"rendy","rm":"irfannudin"},{"blok":"D11","project":"RN Pejambon","nama":"AKHMAD NURKHOLIS","tgl":"2026-11-24","bank":"BTN","mk":"kristianto809","spv":"sony","bm":"johan4149","rm":"irfannudin"},{"blok":"C04","project":"RN Pejambon","nama":"ALAN ALAMSYAH","tgl":"2026-11-24","bank":"BTN","mk":"ivano3769","spv":"andimulya","bm":"nal","rm":"irfannudin"},{"blok":"D91","project":"Indramayu 2 (Margadadi)","nama":"Hafied Fadjar Djomi","tgl":"2026-11-23","bank":"BTN","mk":"mochamad7862","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"F21","project":"TL Cempaka 2","nama":"Dimas prayoga N","tgl":"2026-11-23","bank":"BTN","mk":"ni4232","spv":"tiar375","bm":"rendy","rm":"irfannudin"},{"blok":"B34","project":"Pasindangan","nama":"Puput pratiwi / Muchamad amri","tgl":"2026-11-23","bank":"BTN","mk":"sri8842","spv":"andimulya","bm":"nal","rm":"irfannudin"},{"blok":"P14","project":"Arjawinangun 1 Tahap 3","nama":"Atin Fitriyanti","tgl":"2026-11-23","bank":"BTN","mk":"suhandi9159","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"P15","project":"Arjawinangun 1 Tahap 3","nama":"Any Nuryani","tgl":"2026-11-23","bank":"BTN","mk":"suhandi9159","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"E57","project":"Indramayu 2 (Margadadi)","nama":"Gunawan","tgl":"2026-11-23","bank":"BTN","mk":"faqih7794","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"E38","project":"Indramayu 2 (Margadadi)","nama":"Dimas Barkah Dimusa","tgl":"2026-11-23","bank":"BTN","mk":"roni4895","spv":"nonspv","bm":"arief7728","rm":""},{"blok":"C25","project":"Trusmiland 5","nama":"Yakub Munkar","tgl":"2026-11-21","bank":"BTN Syariah","mk":"muhamad4725","spv":"bambang7773","bm":"ade1648","rm":"ade1648"},{"blok":"L18","project":"RN Tengah Tani","nama":"Suwandi","tgl":"2026-11-20","bank":"BTN","mk":"muhammad7975","spv":"tiar375","bm":"rendy","rm":"irfannudin"},{"blok":"I81","project":"Trusmiland Pamengkang","nama":"ALDI","tgl":"2026-11-20","bank":"BTN","mk":"jamaludin5977","spv":"iqbal663","bm":"pupu","rm":"irfannudin"},{"blok":"C22","project":"Trusmiland 5","nama":"Jubaedah","tgl":"2026-11-19","bank":"BJB","mk":"oky8921","spv":"bambang7773","bm":"adhe4006","rm":"Non KCP"},{"blok":"A13","project":"RN Kendal","nama":"Muamar m","tgl":"2026-11-19","bank":"BTN","mk":"uswatun4502","spv":"eko2518","bm":"non_mm","rm":"irfannudin"},{"blok":"B62","project":"RN Gegunung","nama":"Ismail Jazuli","tgl":"2026-11-19","bank":"BTN Syariah","mk":"hilda8534","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"E23","project":"Bekasi 2 (Sukajadi)","nama":"MUCHAMAD PRIBU YAZIN P","tgl":"2026-11-19","bank":"BTN","mk":"r.4973","spv":"","bm":"ade1648","rm":"ade1648"},{"blok":"A15","project":"Trusmiland Cikoneng Majalengka","nama":"Arif Faturrahman","tgl":"2026-11-18","bank":"BTN Syariah","mk":"muhamad7902","spv":"samsul1055","bm":"rendy","rm":"irfannudin"},{"blok":"O66","project":"Arjawinangun 1 Tahap 3","nama":"HASYIM RIYADHOTUL FIQRI","tgl":"2026-11-18","bank":"BTN Syariah","mk":"amadea3895","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"O56","project":"Arjawinangun 1 Tahap 3","nama":"Mifroh","tgl":"2026-11-18","bank":"BTN","mk":"hafidh4077","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"A20","project":"RN Gegunung","nama":"LIYA NOPIANA","tgl":"2026-11-18","bank":"BTN","mk":"pevy4062","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"E40","project":"Pabedilan","nama":"Agung Nur Rahman","tgl":"2026-11-17","bank":"BTN","mk":"tedi3176","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"L07","project":"RN Tengah Tani","nama":"Dwi Susanto","tgl":"2026-11-17","bank":"BTN","mk":"farlha3304","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"E40","project":"Indramayu 2 (Margadadi)","nama":"Roedah","tgl":"2026-11-17","bank":"BTN","mk":"marini4152","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"E50","project":"Indramayu 2 (Margadadi)","nama":"Faujiah Anisah Agustin","tgl":"2026-11-17","bank":"BTN","mk":"faqih7794","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"O41","project":"Arjawinangun 1 Tahap 3","nama":"AHMAD fauzi","tgl":"2026-11-16","bank":"BTN","mk":"desfita6029","spv":"","bm":"pupu","rm":"irfannudin"},{"blok":"C17","project":"Indramayu 2 (Margadadi)","nama":"Isnaini Nurkholisoh","tgl":"2026-11-16","bank":"BJB","mk":"ani8115","spv":"nonspv","bm":"farid3241","rm":"Non KCP"},{"blok":"F05","project":"RN Pejambon","nama":"Jejen Zaenal Mutakin","tgl":"2026-11-16","bank":"BTN","mk":"fina4146","spv":"raka4823","bm":"yosfana6506","rm":"ical"},{"blok":"C29","project":"RN Subang","nama":"M  SURYANA EPENDI","tgl":"2026-11-13","bank":"BTN","mk":"iplal1462","spv":"karim2213","bm":"wahyu34","rm":"irfannudin"},{"blok":"D36","project":"RN Pejambon","nama":"SRI NINGSIH","tgl":"2026-11-13","bank":"BTN","mk":"novitalia4107","spv":"","bm":"nal","rm":"irfannudin"},{"blok":"I06","project":"RN Sampora","nama":"Rizky Rudy Putra","tgl":"2026-11-13","bank":"BTN","mk":"indra4162","spv":"muhammad3699","bm":"yosfana6506","rm":"ical"},{"blok":"B47","project":"Pasindangan","nama":"MUHAMMAD RIFAL HARYANTO","tgl":"2026-11-13","bank":"BTN","mk":"sutara2992","spv":"andimulya","bm":"nal","rm":"irfannudin"},{"blok":"E39","project":"Pabedilan","nama":"Widya Sukmaneti","tgl":"2026-11-11","bank":"Mandiri","mk":"tedi3176","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"D27","project":"RN Pejambon","nama":"Eganius ferdi agustin","tgl":"2026-11-10","bank":"BTN","mk":"dewi4321","spv":"kiki8350","bm":"pupu","rm":"irfannudin"},{"blok":"D36","project":"Arjawinangun ByPass","nama":"DELLAH AGUSTIN","tgl":"2026-11-10","bank":"BTN","mk":"hamdan9236","spv":"","bm":"pupu","rm":"irfannudin"},{"blok":"N19","project":"RN Tengah Tani","nama":"Andika Wicaksana","tgl":"2026-11-09","bank":"BJB","mk":"hanif3017","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"D55","project":"Indramayu 2 (Margadadi)","nama":"H Saryo","tgl":"2026-11-09","bank":"BTN","mk":"akhmad4677","spv":"muhammad7641","bm":"arief7728","rm":""},{"blok":"C36","project":"Indramayu 2 (Margadadi)","nama":"Niken Desintha","tgl":"2026-11-09","bank":"BTN","mk":"indah6605","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"O49","project":"Arjawinangun 1 Tahap 3","nama":"Dafa Rezqina Lesmana","tgl":"2026-11-06","bank":"BTN","mk":"dian7838","spv":"","bm":"farid3241","rm":""},{"blok":"C32","project":"Indramayu 2 (Margadadi)","nama":"Rosikin","tgl":"2026-11-06","bank":"BTN","mk":"faqih7794","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"E56","project":"Indramayu 2 (Margadadi)","nama":"Laksamana Adi Maulana","tgl":"2026-11-06","bank":"BTN","mk":"ani8115","spv":"nonspv","bm":"farid3241","rm":"Non KCP"},{"blok":"E53","project":"Indramayu 2 (Margadadi)","nama":"Agus Mutholib","tgl":"2026-11-06","bank":"BTN","mk":"citra6856","spv":"","bm":"farid3241","rm":"Non KCP"},{"blok":"J51","project":"RN Cikampek","nama":"TINO SUPRIYATNO","tgl":"2026-11-06","bank":"BTN","mk":"sahwa4954","spv":"nonspv","bm":"sintaka4396","rm":"Non KCP"},{"blok":"C18","project":"RN Kendal 2","nama":"NAYSELLA SEPTIANA RAMADHANI","tgl":"2026-11-05","bank":"BTN","mk":"yahya4334","spv":"","bm":"topo4990","rm":"irfannudin"},{"blok":"E37","project":"RN Jayasampurna","nama":"FIKRI KHAIRULLOH MUFLIH","tgl":"2026-11-04","bank":"BTN Syariah","mk":"monica8735","spv":"andi4241","bm":"ade1648","rm":"ade1648"},{"blok":"P26","project":"Arjawinangun 1 Tahap 3","nama":"INDANA ZULFAH","tgl":"2026-11-03","bank":"BTN","mk":"andika9186","spv":"Andre2090","bm":"pupu","rm":"irfannudin"},{"blok":"L04","project":"RN Tengah Tani","nama":"Ainur rohmah","tgl":"2026-11-03","bank":"BTN","mk":"ruri4821","spv":"kiki8350","bm":"pupu","rm":"irfannudin"},{"blok":"C03","project":"RN Pejambon","nama":"Maemunah Alhilaliyah","tgl":"2026-11-03","bank":"BTN","mk":"sunenti4084","spv":"kiki8350","bm":"pupu","rm":"irfannudin"},{"blok":"D43","project":"Indramayu 2 (Margadadi)","nama":"Siti Rohjanah","tgl":"2026-11-03","bank":"BTN","mk":"mohamad8771","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"E59","project":"Indramayu 2 (Margadadi)","nama":"Surtini","tgl":"2026-11-02","bank":"BTN","mk":"diffa5881","spv":"","bm":"farid3241","rm":"Non KCP"},{"blok":"E48","project":"Indramayu 2 (Margadadi)","nama":"Faisal Ammar Syafiq","tgl":"2026-11-02","bank":"BTN","mk":"indah6605","spv":"muhammad7641","bm":"non_mm","rm":"Non KCP"},{"blok":"B17","project":"RN Majalengka 2","nama":"Moehamad reza syabani","tgl":"2026-11-02","bank":"BTN","mk":"diki3697","spv":"","bm":"rendy","rm":"irfannudin"},{"blok":"D39","project":"Indramayu 2 (Margadadi)","nama":"Intan Pandini","tgl":"2026-10-31","bank":"BTN","mk":"citra6238","spv":"muhammad7641","bm":"arief7728","rm":"Non KCP"},{"blok":"C54","project":"Arjawinangun ByPass","nama":"Prabu Hana Muzzaky","tgl":"2026-10-30","bank":"BTN","mk":"hafidh4077","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"J53","project":"RN Sampora","nama":"Hersa tri pamungkas","tgl":"2026-10-29","bank":"BRI","mk":"tati4469","spv":"anri5885","bm":"nal","rm":"irfannudin"},{"blok":"C28","project":"Indramayu 2 (Margadadi)","nama":"Tiara Salsavia","tgl":"2026-10-29","bank":"BTN","mk":"melinah4482","spv":"","bm":"arief7728","rm":"Non KCP"},{"blok":"E20","project":"Indramayu 2 (Margadadi)","nama":"Puputri Nur Ulfa","tgl":"2026-10-29","bank":"BJB","mk":"ani8115","spv":"nonspv","bm":"farid3241","rm":"Non KCP"},{"blok":"C18","project":"RN Subang","nama":"Doni","tgl":"2026-10-29","bank":"BTN","mk":"arip8372","spv":"karim2213","bm":"wahyu34","rm":"irfannudin"},{"blok":"C30","project":"Indramayu 2 (Margadadi)","nama":"Diki Setiawan","tgl":"2026-10-29","bank":"BTN","mk":"iis4763","spv":"nonspv","bm":"arief7728","rm":""},{"blok":"H32","project":"Arjawinangun ByPass","nama":"Himatul kasana","tgl":"2026-10-28","bank":"BTN","mk":"dian8818","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"K11","project":"RN Sampora","nama":"Desi Ratnasari","tgl":"2026-10-28","bank":"BTN","mk":"vira4791","spv":"","bm":"yosfana6506","rm":"ical"},{"blok":"E22","project":"Trusmiland Caracas","nama":"DIAN HAERANI","tgl":"2026-10-28","bank":"BTN","mk":"abi3462","spv":"anri5885","bm":"nal","rm":"irfannudin"},{"blok":"A22","project":"RN Gegunung","nama":"Khusnul khotimah","tgl":"2026-10-27","bank":"BTN","mk":"hafidh4077","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"D42","project":"Trusmiland 5","nama":"SUCA","tgl":"2026-10-27","bank":"BTN","mk":"desfita6029","spv":"","bm":"pupu","rm":"irfannudin"},{"blok":"D18","project":"Trusmiland 5","nama":"NISAUSYIFAH","tgl":"2026-10-27","bank":"BTN","mk":"jamaludin5977","spv":"iqbal663","bm":"pupu","rm":"irfannudin"},{"blok":"C16","project":"Indramayu 2 (Margadadi)","nama":"Sutiah","tgl":"2026-10-27","bank":"BTN","mk":"oky5963","spv":"","bm":"farid3241","rm":"Non KCP"},{"blok":"C16","project":"Indramayu 2 (Margadadi)","nama":"Amirudin Bin Lukman Hakim","tgl":"2026-10-27","bank":"BTN","mk":"iis4763","spv":"nonspv","bm":"arief7728","rm":""},{"blok":"K03","project":"RN Tengah Tani","nama":"A  Alfaqih","tgl":"2026-10-26","bank":"BTN","mk":"juniarti4819","spv":"Andre2090","bm":"pupu","rm":"irfannudin"},{"blok":"O47","project":"Arjawinangun 1 Tahap 3","nama":"Keti","tgl":"2026-10-26","bank":"BTN","mk":"hanif3017","spv":"","bm":"pupu","rm":"irfannudin"},{"blok":"I40","project":"RN Sampora","nama":"Wahyu Perdana","tgl":"2026-10-25","bank":"BTN","mk":"indra4162","spv":"muhammad3699","bm":"yosfana6506","rm":"ical"},{"blok":"C26","project":"Trusmiland 5","nama":"HARI AGUSTIAN","tgl":"2026-10-24","bank":"BTN Syariah","mk":"galih3865","spv":"anri5885","bm":"nal","rm":"irfannudin"},{"blok":"C15","project":"RN Kendal 2","nama":"MAULANA EKO PRASETIYO","tgl":"2026-10-24","bank":"BTN Syariah","mk":"yahya4334","spv":"","bm":"topo4990","rm":"irfannudin"},{"blok":"F12","project":"RN Majalengka 2","nama":"Salsa Khoerunnisa","tgl":"2026-10-23","bank":"BTN","mk":"riswuri4361","spv":"samsul1055","bm":"rendy","rm":"irfannudin"},{"blok":"C31","project":"Indramayu 2 (Margadadi)","nama":"Suhaeni","tgl":"2026-10-23","bank":"BTN","mk":"indah6605","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"D81","project":"Indramayu 2 (Margadadi)","nama":"Sulthan Natha Syarifuddin","tgl":"2026-10-23","bank":"BTN","mk":"indah6605","spv":"muhammad7641","bm":"non_mm","rm":"Non KCP"},{"blok":"I06","project":"Pabedilan","nama":"Muhammad Achirrudin","tgl":"2026-10-22","bank":"BNI","mk":"dian7838","spv":"","bm":"farid3241","rm":""},{"blok":"A10","project":"RN Gegunung","nama":"Ahmad Sobirin","tgl":"2026-10-22","bank":"BTN Syariah","mk":"hilda8534","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"C23","project":"Indramayu 2 (Margadadi)","nama":"Adnan Rifqi Aditia","tgl":"2026-10-22","bank":"BTN","mk":"indah6605","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"I11","project":"Indramayu 2 (Margadadi)","nama":"Raihan Raynaldi","tgl":"2026-10-21","bank":"BTN","mk":"marini4152","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"C21","project":"Indramayu 2 (Margadadi)","nama":"Indri Frili Yanuari  S Pd","tgl":"2026-10-20","bank":"BTN","mk":"akhmad4677","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"B59","project":"RN Kendal","nama":"AINUN ASYHAR","tgl":"2026-10-19","bank":"BTN Syariah","mk":"uswatun4502","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"H14","project":"Arjawinangun ByPass","nama":"Alviani","tgl":"2026-10-17","bank":"Mandiri","mk":"maharani4087","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"B43","project":"RN Majalengka 2","nama":"RASYIFA INDAH","tgl":"2026-10-16","bank":"BTN Syariah","mk":"riswuri4361","spv":"samsul1055","bm":"rendy","rm":"irfannudin"},{"blok":"I53","project":"RN Sampora","nama":"Nia Karlina","tgl":"2026-10-15","bank":"BTN","mk":"veri808","spv":"","bm":"yosfana6506","rm":"ical"},{"blok":"A01","project":"RN Kendal","nama":"MUCHAMAD ALI MARUF","tgl":"2026-10-14","bank":"BTN Syariah","mk":"uswatun4502","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"B01","project":"RN Subang","nama":"IBNU RAKHI ABDILAH","tgl":"2026-10-14","bank":"BTN","mk":"iplal1462","spv":"karim2213","bm":"wahyu34","rm":"irfannudin"},{"blok":"H20","project":"Arjawinangun ByPass","nama":"Agus Riyadi","tgl":"2026-10-14","bank":"BTN","mk":"wulan5697","spv":"","bm":"farid3241","rm":""},{"blok":"B58","project":"RN Kendal","nama":"LUTVI ARIS INANDAR","tgl":"2026-10-13","bank":"BTN Syariah","mk":"mohamad4307","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"C01","project":"RN Majalengka 2","nama":"MUHAMMAD GALUH WIRYADI AFATTAR","tgl":"2026-10-13","bank":"BTN","mk":"riswuri4361","spv":"samsul1055","bm":"rendy","rm":"irfannudin"},{"blok":"C29","project":"Indramayu 2 (Margadadi)","nama":"Suryani","tgl":"2026-10-09","bank":"BTN","mk":"faqih7794","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"D35","project":"Indramayu 2 (Margadadi)","nama":"Vikri Alawiyah","tgl":"2026-10-09","bank":"BTN","mk":"gina6604","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"K12","project":"RN Sampora","nama":"Sukarman","tgl":"2026-10-08","bank":"BTN","mk":"muhamad4778","spv":"","bm":"yosfana6506","rm":"ical"},{"blok":"D11","project":"Trusmiland 5","nama":"Mohamad Farichi","tgl":"2026-10-08","bank":"BTN","mk":"oky8921","spv":"bambang7773","bm":"adhe4006","rm":"Non KCP"},{"blok":"E26","project":"Indramayu 2 (Margadadi)","nama":"Anisatun Maula Zhahara","tgl":"2026-10-07","bank":"BTN","mk":"dwi4608","spv":"nonspv","bm":"farid3241","rm":"Non KCP"},{"blok":"C26","project":"Indramayu 2 (Margadadi)","nama":"Irwan Wahyudi","tgl":"2026-10-07","bank":"BTN","mk":"mochamad7862","spv":"nonspv","bm":"arief7728","rm":"Non KCP"},{"blok":"C66","project":"Indramayu 2 (Margadadi)","nama":"NUR MUHLISIN","tgl":"2026-10-07","bank":"BTN","mk":"akhmad4677","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"C27","project":"Indramayu 2 (Margadadi)","nama":"Damiri","tgl":"2026-10-07","bank":"BTN","mk":"citra6238","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"F05","project":"RN Majalengka 2","nama":"Anugrah Beni Suhendar","tgl":"2026-10-05","bank":"BTN Syariah","mk":"oky5963","spv":"","bm":"farid3241","rm":"Non KCP"},{"blok":"C41","project":"RN Kendal","nama":"TRI HARYANA","tgl":"2026-09-29","bank":"BTN Syariah","mk":"mohamad4307","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"I05","project":"Pabedilan","nama":"SUKIRNA","tgl":"2026-09-28","bank":"BNI","mk":"tedi3176","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"C25","project":"RN Subang","nama":"Amar Ardi Arno","tgl":"2026-09-24","bank":"BTN","mk":"intan1812","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"D39","project":"Trusmiland 5","nama":"Dede supriyatin","tgl":"2026-09-23","bank":"BTN Syariah","mk":"suhandi9159","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"D25","project":"Indramayu 2 (Margadadi)","nama":"Teri Adhari","tgl":"2026-09-22","bank":"BTN Syariah","mk":"dias7449","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"O68","project":"Arjawinangun 1 Tahap 3","nama":"Yiyin Gisca Frestrycha","tgl":"2026-09-22","bank":"BTN","mk":"fadhilah4575","spv":"iqbal663","bm":"pupu","rm":"irfannudin"},{"blok":"C16","project":"RN Kendal 2","nama":"Uningsih","tgl":"2026-09-21","bank":"BTN","mk":"denny4394","spv":"","bm":"topo4990","rm":"irfannudin"},{"blok":"K09","project":"RN Sampora","nama":"Muhammad Yusuf Alhara","tgl":"2026-09-16","bank":"BTN","mk":"fina4146","spv":"","bm":"yosfana6506","rm":"ical"},{"blok":"C24","project":"Arjawinangun ByPass","nama":"Abdul wahab","tgl":"2026-09-15","bank":"BTN","mk":"hafidh4077","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"I04","project":"RN Kayangan","nama":"Andhyni Dhiah Pitaloka","tgl":"2026-09-15","bank":"BTN","mk":"novie768","spv":"wiwik","bm":"pupu","rm":"irfannudin"},{"blok":"F14","project":"Pabedilan","nama":"HENI NANDRIANI","tgl":"2026-09-11","bank":"BNI","mk":"deni7754","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"D34","project":"Indramayu 2 (Margadadi)","nama":"Hanafi","tgl":"2026-09-09","bank":"BTN Syariah","mk":"gina6604","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"B01","project":"RN Kendal","nama":"ANANG KURNIA RAHMAN","tgl":"2026-09-09","bank":"BTN Syariah","mk":"ari2790","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"B61","project":"RN Kendal","nama":"ISNAN AJI SAPUTRA","tgl":"2026-09-09","bank":"BTN Syariah","mk":"ari2790","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"P02","project":"Arjawinangun 1 Tahap 3","nama":"ROKIM","tgl":"2026-09-09","bank":"BTN","mk":"sholekhudin4496","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"A01","project":"RN Sumber","nama":"M Aldin Putra Laksono","tgl":"2026-09-04","bank":"BTN","mk":"juniarti4819","spv":"iwan923","bm":"pupu","rm":"irfannudin"},{"blok":"B28","project":"RN Kendal","nama":"RONI PATMONO","tgl":"2026-09-02","bank":"BTN Syariah","mk":"uswatun4502","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"F52","project":"RN Jayasampurna","nama":"Ilyas Akbar assalam","tgl":"2026-09-02","bank":"BTN","mk":"siti7251","spv":"","bm":"ade1648","rm":"ade1648"},{"blok":"D07","project":"RN Pejambon","nama":"Nur Ameliyah","tgl":"2026-08-31","bank":"BTN","mk":"musa3401","spv":"sony","bm":"wahyu34","rm":"irfannudin"},{"blok":"B29","project":"Pasindangan","nama":"Alief Firgiawan Sufico","tgl":"2026-08-29","bank":"BTN","mk":"desfita6029","spv":"","bm":"pupu","rm":"irfannudin"},{"blok":"F17","project":"RN Jayasampurna","nama":"Dinniyah Arsy assalam","tgl":"2026-08-29","bank":"BTN","mk":"siti7251","spv":"","bm":"ade1648","rm":"ade1648"},{"blok":"P27","project":"Arjawinangun 1 Tahap 3","nama":"ERMAWATI","tgl":"2026-08-24","bank":"BTN","mk":"fiko8848","spv":"","bm":"nal","rm":"irfannudin"},{"blok":"C12","project":"Trusmiland Cempaka","nama":"OGI SAEFULLAH","tgl":"2026-08-19","bank":"BJB","mk":"desfita6029","spv":"","bm":"pupu","rm":"irfannudin"},{"blok":"B28","project":"Pasindangan","nama":"windra sari binti talam","tgl":"2026-08-19","bank":"BTN","mk":"karim2213","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"N56","project":"RN Tengah Tani","nama":"NAURA ZAHRA AVRILLIA","tgl":"2026-08-11","bank":"BTN","mk":"novitalia4107","spv":"","bm":"nal","rm":"irfannudin"},{"blok":"D88","project":"Indramayu 2 (Margadadi)","nama":"Susanti","tgl":"2026-08-11","bank":"BTN","mk":"indah6605","spv":"muhammad7641","bm":"johan4149","rm":"Non KCP"},{"blok":"J26","project":"Pabedilan","nama":"Edi Irwanto","tgl":"2026-08-10","bank":"BNI","mk":"deni7754","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"B09","project":"RN Kendal","nama":"Sumarto","tgl":"2026-08-07","bank":"BTN Syariah","mk":"ari2790","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"B35","project":"RN Kendal","nama":"Ulyatul Rohmaniyyah","tgl":"2026-07-21","bank":"BTN Syariah","mk":"ega4179","spv":"eko2518","bm":"syarifah4043","rm":"irfannudin"},{"blok":"F12","project":"Pabedilan","nama":"TINA ISMAYA","tgl":"2026-07-21","bank":"BNI","mk":"asep4923","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"I33","project":"Pabedilan","nama":"Sanudin","tgl":"2026-07-20","bank":"BNI","mk":"deni7754","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"I16","project":"Pabedilan","nama":"Andri Andriansyah","tgl":"2026-07-16","bank":"BNI","mk":"anori6944","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"I15","project":"Pabedilan","nama":"Siti hanifah","tgl":"2026-07-15","bank":"BNI","mk":"andika8419","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"G30","project":"Pabedilan","nama":"Muhammad Abdullah","tgl":"2026-07-04","bank":"BNI","mk":"chika7231","spv":"","bm":"nal","rm":"irfannudin"},{"blok":"I09","project":"Pabedilan","nama":"Rakhmat Arifin","tgl":"2026-06-26","bank":"BNI","mk":"nuni9291","spv":"","bm":"non_mm","rm":"irfannudin"},{"blok":"D108","project":"Indramayu 2 (Margadadi)","nama":"Lia Amelia","tgl":"2026-06-23","bank":"BNI","mk":"ibnu4154","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"H24","project":"Pabedilan","nama":"Rovi beny","tgl":"2026-06-22","bank":"BNI","mk":"deni7754","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"I12","project":"Pabedilan","nama":"ARIENUR HIKHMAH","tgl":"2026-06-22","bank":"BTN","mk":"deni7754","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"I23","project":"Pabedilan","nama":"RAKHA FARRAS PRASETYO","tgl":"2026-06-08","bank":"BTN","mk":"tedi3176","spv":"","bm":"wahyu34","rm":"irfannudin"},{"blok":"H25","project":"Pabedilan","nama":"Topik","tgl":"2026-06-08","bank":"BTN","mk":"herdi8406","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"O12","project":"Pabedilan","nama":"Salsabila Ordelia","tgl":"2026-05-29","bank":"BTN","mk":"dwi4608","spv":"","bm":"farid3241","rm":"ical"},{"blok":"I30","project":"Pabedilan","nama":"Muhammad Zaqi Yusuf","tgl":"2026-02-25","bank":"BNI","mk":"deni7754","spv":"robby9290","bm":"wahyu34","rm":"irfannudin"},{"blok":"K21","project":"RN Tengah Tani","nama":"Muhammad  AzmilFadhil Syamsudin","tgl":"2025-09-23","bank":"BTN","mk":"karim2213","spv":"","bm":"wahyu34","rm":"irfannudin"}];
+var sp3kData = (function(){
+  try{ const raw = localStorage.getItem(SP3K_STORAGE_KEY); if(raw){ const p = JSON.parse(raw); if(Array.isArray(p)) return p; } }catch(e){}
+  return SP3K_SEED.slice();
+})();
+const SP3K_GROUPS = {
+  all:      { label:'Semua SP3K',                          short:'Semua',          color:'#7c3aed' },
+  irfan:    { label:'Area KCP Irfan (MIND)',               short:'Area Irfan',     color:'#0e7c63' },
+  luarMind: { label:'Luar Area MIND · dijual MIND',        short:'Luar · dijual MIND',color:'#0369a1' },
+  luarLain: { label:'Luar Area MIND · dijual lainnya',     short:'Luar · lainnya', color:'#b45309' }
+};
+function sp3kMonthOf(r){ return r && r.tgl ? String(r.tgl).slice(0,7) : ''; }
+function sp3kMonths(){ const s = {}; sp3kData.forEach(function(r){ const k = sp3kMonthOf(r); if(k) s[k] = 1; }); return Object.keys(s).sort(); }
+function sp3kSalesList(){ return (typeof saList==='function') ? saList() : ((typeof state!=='undefined' && state && Array.isArray(state.salesAktif)) ? state.salesAktif : []); }
+function sp3kKcpMap(){
+  const m = {};
+  sp3kSalesList().forEach(function(s){ const u = saNorm(s.username); if(u) m[u] = String(s.kcp||'').trim() || '(Tanpa KCP)'; });
+  return m;
+}
+function sp3kMindInfo(){
+  // Sumber utama: Sales Aktif dengan KCP MIND (sales + project-nya). Kalau belum ada, pakai daftar Mapping_KCP_MIND_List.
+  const sales = {}, projects = {};
+  sp3kSalesList().forEach(function(s){
+    if(!/mind/i.test(String(s.kcp||''))) return;
+    const u = saNorm(s.username); if(u) sales[u] = 1;
+    const p = saNorm(s.project); if(p) projects[p] = 1;
+  });
+  if(!Object.keys(sales).length){
+    SP3K_MIND_SEED.sales.forEach(function(u){ sales[saNorm(u)] = 1; });
+    SP3K_MIND_SEED.projects.forEach(function(p){ projects[saNorm(p)] = 1; });
+  }
+  return { sales:sales, projects:projects };
+}
+function sp3kAnalyze(rows){
+  const kcpOf = sp3kKcpMap(), info = sp3kMindInfo();
+  const mk = function(){ return { n:0, kcp:{}, proj:{} }; };
+  const g = { all:mk(), irfan:mk(), luarMind:mk(), luarLain:mk(), mindN:0, mindArea:0, mindLuar:0 };
+  // Sales yang sudah tidak aktif / tidak ada di Sales Aktif tetap dimasukkan ke KCP-nya:
+  // KCP ditebak dari BM (lalu project) yang sama pada SP3K sales lain yang sudah punya KCP.
+  const votes = { bm:{}, pj:{} };
+  const hasKcp = function(u){ return kcpOf[u] && kcpOf[u]!=='(Tanpa KCP)'; };
+  rows.forEach(function(r){
+    const u = saNorm(r.mk); if(!hasKcp(u)) return;
+    [['bm', saNorm(r.bm)], ['pj', saNorm(r.project)]].forEach(function(p){
+      if(!p[1]) return; const v = votes[p[0]][p[1]] || (votes[p[0]][p[1]] = {}); v[kcpOf[u]] = (v[kcpOf[u]]||0)+1;
+    });
+  });
+  const best = function(v){ if(!v) return ''; let b='', n=0; Object.keys(v).forEach(function(k){ if(v[k]>n){ n=v[k]; b=k; } }); return b; };
+  rows.forEach(function(r){
+    const u = saNorm(r.mk);
+    if(!hasKcp(u) && !info.sales[u]){ const g2 = best(votes.bm[saNorm(r.bm)]) || best(votes.pj[saNorm(r.project)]); if(g2) kcpOf[u] = g2; }
+    const isMind = !!info.sales[u] || /mind/i.test(kcpOf[u]||'');
+    let kn = kcpOf[u] || (isMind ? 'MIND' : '(Tanpa KCP)');
+    // Aturan RM: RM irfannudin = KCP MIND (semua SP3K RM irfannudin masuk MIND, termasuk sales lama / KCP lain di bawah Irfan)
+    const rmN = saNorm(r.rm);
+    const origKn = kn, subKn = (rmN==='irfannudin' && !/mind|tanpa kcp/i.test(origKn)) ? origKn : '';
+    if(rmN==='irfannudin') kn = 'MIND';
+    else if(/mind/i.test(kn)) kn = (rmN==='ical' ? 'ICAL' : (rmN==='ade1648' ? 'AHM' : '(Tanpa KCP)'));
+    const pn = String(r.project||'').trim() || '(Tanpa Project)';
+    const inArea = !!info.projects[saNorm(pn)];                       // project yang dipegang KCP Irfan (MIND)
+    const grp = inArea ? 'irfan' : (isMind ? 'luarMind' : 'luarLain');  // luar project MIND tapi dijual sales MIND -> luarMind
+    if(isMind){ g.mindN++; if(inArea) g.mindArea++; else g.mindLuar++; }
+    ['all', grp].forEach(function(k){
+      const x = g[k]; x.n++;
+      const a = x.kcp[kn] || (x.kcp[kn] = { name:kn, n:0, proj:{}, sub:{} });
+      if(subKn) a.sub[subKn] = (a.sub[subKn]||0) + 1;
+      a.n++; a.proj[pn] = (a.proj[pn]||0) + 1;
+      const p = x.proj[pn] || (x.proj[pn] = { name:pn, n:0, kcp:{}, grp:{ irfan:0, luarMind:0, luarLain:0 } });
+      p.n++; p.kcp[kn] = (p.kcp[kn]||0) + 1; p.grp[grp]++;
+    });
+  });
+  return g;
+}
+function sp3kMindLine(g){
+  return 'Pencapaian KCP MIND: <b>'+g.mindN+' SP3K</b> = '+g.mindArea+' di area/project KCP Irfan + '+g.mindLuar+' di luar area (dijual MIND).';
+}
+function sp3kSorted(map){ return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return b.n-a.n || a.name.localeCompare(b.name,'id'); }); }
+function sp3kTopText(obj, max){
+  const ks = Object.keys(obj).sort(function(a,b){ return obj[b]-obj[a] || a.localeCompare(b,'id'); });
+  const head = ks.slice(0, max).map(function(k){ return k+' ('+obj[k]+')'; });
+  return head.join(', ') + (ks.length>max ? ' +'+(ks.length-max)+' lainnya' : '');
+}
+
+var sp3kGroupSel = 'all', sp3kMonthSel = null;   // null = ikut filter Bulan/Week dashboard
+function sp3kEffMonth(){
+  if(sp3kMonthSel !== null) return sp3kMonthSel;
+  const dm = dashboardGciMonthKey();
+  return (dm && sp3kMonths().indexOf(dm)>-1) ? dm : '';
+}
+function sp3kRowsEff(){
+  const m = sp3kEffMonth(), follow = sp3kMonthSel === null;
+  return sp3kData.filter(function(r){
+    if(m && sp3kMonthOf(r) !== m) return false;
+    if(follow && selectedWeek && m && weekFromDateStr(r.tgl) !== selectedWeek) return false;
+    return true;
+  });
+}
+function sp3kLabel(){
+  const m = sp3kEffMonth(), follow = sp3kMonthSel === null;
+  return (m ? gciMonthLabel(m) : 'Semua periode') + (follow && selectedWeek && m ? ' · Week '+selectedWeek : '');
+}
+function renderSp3k(){
+  const sub = document.getElementById('sp3k-sub'), st = document.getElementById('sp3k-stats');
+  if(!sub || !st) return;
+  const g = sp3kAnalyze(sp3kRowsEff());
+  sub.textContent = g.all.n ? (g.all.n+' SP3K · '+sp3kLabel()) : 'Belum ada data SP3K · '+sp3kLabel();
+  const stat = function(v,l,col){ return '<div class="text-center"><p class="text-lg font-extrabold leading-tight" style="color:'+col+'">'+v+'</p><p class="text-[9px] font-bold uppercase" style="color:var(--muted)">'+l+'</p></div>'; };
+  st.innerHTML = stat(g.all.n,'Total SP3K','#7c3aed');
+}
+function sp3kRowHtml(x, color, sub, extra){
+  const mini = '<div class="text-center flex-shrink-0"><p class="text-sm font-extrabold" style="color:#7c3aed">'+x.n+'</p><p class="text-[9px] uppercase font-bold" style="color:var(--muted)">SP3K</p></div>';
+  return '<div class="rounded-xl border" style="border-color:var(--line)">'
+    + detailRow({ lead: avatarLead(color, x.name), title: escapeHtml(x.name), sub: escapeHtml(sub), mid: mini })
+    + (extra ? '<p class="text-[10px] px-3 pb-2" style="color:var(--muted)">'+extra+'</p>' : '') + '</div>';
+}
+function sp3kRender(){
+  const months = sp3kMonths(), eff = sp3kEffMonth();
+  const g = sp3kAnalyze(sp3kRowsEff()), cur = g[sp3kGroupSel] || g.all, gi = SP3K_GROUPS[sp3kGroupSel] || SP3K_GROUPS.all;
+  setKpiDetailHeader('Pencapaian SP3K', sp3kLabel()+' · '+cur.n+' SP3K');
+  const body = document.getElementById('kpi-detail-body');
+  const opts = '<option value="">Semua periode</option>' + months.map(function(k){ return '<option value="'+k+'" '+(k===eff?'selected':'')+'>'+escapeHtml(gciMonthLabel(k))+'</option>'; }).join('');
+  const chip = function(k){ return '<button type="button" class="week-tab '+(sp3kGroupSel===k?'active':'')+'" onclick="sp3kSetGroup(\''+k+'\')">'+escapeHtml(SP3K_GROUPS[k].short)+' ('+g[k].n+')</button>'; };
+  const kcpRows = sp3kSorted(cur.kcp), projRows = sp3kSorted(cur.proj);
+  body.innerHTML = '<div class="flex flex-wrap items-center gap-1.5 mb-2"><select class="filter-select" style="margin-top:0" onchange="sp3kSetMonth(this.value)">'+opts+'</select></div>'
+    + '<p class="text-xs font-bold mt-2 mb-1">Per KCP</p>'
+    + (kcpRows.length ? kcpRows.map(function(k){ var sb = Object.keys(k.sub||{}); return sp3kRowHtml(k, gi.color, 'Project: '+sp3kTopText(k.proj, 4), sb.length ? 'Termasuk: '+sp3kTopText(k.sub, 4) : ''); }).join('') : emptyMsg('Tidak ada data pada periode ini.'))
+    + '<p class="text-xs font-bold mt-4 mb-1">Per Project</p>'
+    + (projRows.length ? projRows.map(function(p){
+        const extra = '';
+        return sp3kRowHtml(p, gi.color, 'KCP: '+sp3kTopText(p.kcp, 3), extra);
+      }).join('') : emptyMsg('Tidak ada data pada periode ini.'));
+}
+function sp3kSetGroup(k){ sp3kGroupSel = k; sp3kRender(); renderSp3k(); }
+function sp3kSetMonth(m){ sp3kMonthSel = m; sp3kRender(); renderSp3k(); try{ renderKcpMind(); }catch(e){} }
+function sp3kOpen(k){ sp3kGroupSel = k || 'all'; sp3kRender(); document.getElementById('kpi-detail-modal').classList.remove('hidden'); }
 
 /* ---------- Running text: rekomendasi training per BM (aturan sama dengan index.html) ---------- */
 var KCP_RECO = {
@@ -2137,10 +2357,10 @@ function kcpFinish(a){
   return a;
 }
 function kcpAgg(rows){
-  const a = { sales:0, sudah:0, leads:0, booking:0, nominal:0, target:0, bookTgt:0, prev:0 };
+  const a = { sales:0, sudah:0, leads:0, booking:0, nominal:0, sp3k:0, sp3kNominal:0, target:0, bookTgt:0, prev:0 };
   rows.forEach(r=>{
     a.sales++; if(r.status==='sudah') a.sudah++;
-    a.leads += r.leads; a.booking += r.booking; a.nominal += r.nominal; a.prev += (r.prevBooking||0);
+    a.leads += r.leads; a.booking += r.booking; a.nominal += r.nominal; a.sp3k += (r.sp3k||0); a.sp3kNominal += (r.sp3kNominal||0); a.prev += (r.prevBooking||0);
     if(r.target!=null){ a.target += r.target; a.bookTgt += r.perMonth.reduce((t,m)=>t+(m.kat?m.booking:0),0); }
   });
   a.kpi = a.target>0 ? Math.round((a.bookTgt/a.target)*1000)/10 : null;
@@ -2154,7 +2374,7 @@ function saBuildRows(range){
   const nowD = new Date();
   const refKey = nowD.getFullYear()+'-'+String(nowD.getMonth()+1).padStart(2,'0');
   return saList().map(s=>{
-    const a = agg.cur[saNorm(s.username)] || { key: s.username, leads:0, booking:0, nominal:0, byMonth:{} };
+    const a = agg.cur[saNorm(s.username)] || { key: s.username, leads:0, booking:0, nominal:0, sp3k:0, sp3kNominal:0, byMonth:{} };
     const pv = agg.prev[saNorm(s.username)];
     const prevBooking = pv ? pv.booking : 0;
     // KPI per bulan: target mengikuti usia sales PADA bulan itu (usia naik tiap bulan -> target bisa naik)
@@ -2177,7 +2397,7 @@ function saBuildRows(range){
       growthPct = prevBooking>0 ? Math.round(((a.booking-prevBooking)/prevBooking)*1000)/10 : null;
       growthSort = prevBooking>0 ? growthPct : (a.booking>0 ? 1e6 : 0);
     }
-    return { s, mk: a.key, leads: a.leads, booking: a.booking, nominal: a.nominal, status: a.booking>0 ? 'sudah' : 'belum',
+    return { s, mk: a.key, leads: a.leads, booking: a.booking, nominal: a.nominal, sp3k: 0, sp3kNominal: 0, status: a.booking>0 ? 'sudah' : 'belum',
              kat, katLabel: kat?kat.label:'', katOrder: kat?kat.order:0, target, kpiPct,
              prevBooking, growth, growthPct, growthSort, byMonth: a.byMonth || {}, perMonth };
   });
@@ -2204,6 +2424,8 @@ function saMonthDiff(a, b){
 }
 function saNorm(v){ return String(v==null?'':v).trim().toLowerCase(); }
 function saList(){ if(!Array.isArray(state.salesAktif)) state.salesAktif = []; return state.salesAktif; }
+/* ===== SP3K: baris GCI dengan Status Proses SP3K (sudah masuk Booking). Dipakai untuk pencapaian per KCP & per Project ===== */
+function isSp3kRow(r){ return /sp3k/i.test(String((r && r.status) || '')); }
 function saAggregate(curMonths, prevMonths){
   const cur = {}, prev = {};
   const cs = new Set(curMonths), ps = new Set(prevMonths);
@@ -2217,7 +2439,7 @@ function saAggregate(curMonths, prevMonths){
     const k = saNorm(name);
     const tgt = inCur ? cur : prev;
     if(inPrev) prevRows++;
-    if(!tgt[k]) tgt[k] = { key:name, leads:0, booking:0, nominal:0, byMonth:{} };
+    if(!tgt[k]) tgt[k] = { key:name, leads:0, booking:0, nominal:0, sp3k:0, sp3kNominal:0, byMonth:{} };
     if(!tgt[k].byMonth[mk]) tgt[k].byMonth[mk] = { leads:0, booking:0, nominal:0 };
     if(classifyGciStatus(r)==='booking'){
       const nom = Number(r.nominalBookingSpr)||0;
@@ -2314,6 +2536,7 @@ function renderAll(){
   renderKpiScore({ agenda:m.agenda, training:m.training, closing:m.closing, apply:m.apply, impact:m.impact, lengkap:m.lengkap, fltl:m.fltl, sc:m.sc });
   renderPrevMonthChip();
   try{ renderKcpMind(); }catch(e){ console.warn(e); }
+  try{ renderSp3k(); }catch(e){ console.warn(e); }
   try{ renderBmTicker(); }catch(e){ console.warn(e); }
   try{ renderSalesJualan(); }catch(e){ console.warn(e); }
 }
@@ -2358,6 +2581,7 @@ function applyCloud(data){
     rebuildModules();
   }
   if(Array.isArray(data.gciData)) gciData = data.gciData;
+  if(Array.isArray(data.sp3kData)) sp3kData = data.sp3kData;
   if(Array.isArray(data.posisiScope)) savedPosisiScope = data.posisiScope.slice();
 }
 
