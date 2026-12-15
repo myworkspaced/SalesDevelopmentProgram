@@ -956,9 +956,28 @@
           <div class="card p-5">
             <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
               <p class="text-sm font-bold"><i class="fa-solid fa-calendar-week text-slate-400 mr-1"></i>Pencapaian per Minggu</p>
-              <span class="text-[11px] text-slate-400">Bulan: <span id="gci-weekly-month-label" class="font-semibold"></span></span>
+              <span class="text-[11px] text-slate-400 flex items-center gap-2">Bulan: <span id="gci-weekly-month-label" class="font-semibold"></span>
+                <button type="button" onclick="gciWeekCfgToggle()" class="btn-ghost !px-2 !py-1 text-[11px]" title="Atur aturan minggu"><i class="fa-solid fa-gear mr-1"></i>Atur minggu</button></span>
             </div>
-            <p class="text-[11px] text-slate-400 mb-4">Data bulan terpilih dikelompokkan otomatis per minggu kalender (Senin–Minggu) supaya progres prospek &amp; booking mudah dipantau tiap minggu.</p>
+            <div id="gci-week-cfg" class="hidden rounded-xl border p-3 mb-3 text-[12px] space-y-2" style="border-color:var(--line);background:#f8fafc">
+              <div class="flex flex-wrap items-end gap-3">
+                <div>
+                  <label class="text-[10px] font-bold uppercase text-slate-400">Aturan minggu</label>
+                  <select id="gci-week-mode" class="field" onchange="gciWeekCfgModeChange()">
+                    <option value="month">Dipotong per bulan (Minggu 1 mulai tgl 1)</option>
+                    <option value="full">Senin–Minggu penuh (boleh lintas bulan)</option>
+                    <option value="custom">Kustom (isi tanggal mulai sendiri)</option>
+                  </select>
+                </div>
+                <div id="gci-week-starts-wrap" class="hidden">
+                  <label class="text-[10px] font-bold uppercase text-slate-400">Tanggal mulai tiap minggu</label>
+                  <input id="gci-week-starts" type="text" class="field" placeholder="1, 8, 15, 22, 29" style="width:180px">
+                </div>
+                <button type="button" class="btn-primary" onclick="gciWeekCfgSave()">Simpan</button>
+              </div>
+              <p class="text-[10px] text-slate-400">Pengaturan disimpan di cloud dan berlaku untuk tabel, grafik, dan export Excel Pencapaian per Minggu.</p>
+            </div>
+            <p id="gci-week-desc" class="text-[11px] text-slate-400 mb-4">Data bulan terpilih dikelompokkan per minggu supaya progres prospek &amp; booking mudah dipantau tiap minggu.</p>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
               <div class="overflow-x-auto lg:col-span-2">
                 <table class="w-full text-xs">
@@ -2851,6 +2870,7 @@ function gciBmBuildMap(){
   const add = n=>{ n=String(n||'').trim(); if(!n) return; (variants[gciBmNorm(n)] = variants[gciBmNorm(n)] || new Set()).add(n); };
   (typeof gciData!=='undefined'?gciData:[]).forEach(r=>add(r.bm));
   (state.participants||[]).forEach(p=>add(p.branchManager));
+  (state.salesAktif||[]).forEach(x=>add(x.bm));
   const map = {};
   Object.entries(variants).forEach(([k,set])=>{
     const arr=[...set];
@@ -2907,6 +2927,20 @@ function lbAvatarSvg(g){
     : '<path d="M10 100c0-20 14-32 40-32s40 12 40 32z" fill="currentColor"/><path d="M42 68l8 12 8-12z" fill="#fff"/><path d="M50 80l-4 20h8z" fill="#fff" opacity=".35"/>';
   return `<svg viewBox="0 0 100 100" class="lb-sil" aria-hidden="true">${body}<path d="${skin}" fill="currentColor"/>${hair}</svg>`;
 }
+/* ---- Tim sales dikunci ke menu Sales Aktif ----
+   BM & SPV sebuah sales SELALU mengikuti data Sales Aktif (kolom BM & Mentor/SPV) untuk username yang sama,
+   apa pun isi kolom BM/SPV di data GCI. Kalau sales belum ada di Sales Aktif baru dipakai data peserta, lalu kolom BM di GCI. */
+function gciTeamOf(username, row){
+  const key = String(username==null?'':username).trim().toLowerCase();
+  const list = (typeof state!=='undefined' && state && Array.isArray(state.salesAktif)) ? state.salesAktif : [];
+  const sa = key ? list.find(x=>String(x.username==null?'':x.username).trim().toLowerCase()===key) : null;
+  const part = key ? findParticipantByUsername(username) : null;
+  const clean = v=>String(v==null?'':v).trim();
+  const bmRaw = clean(sa && sa.bm) || clean(part && part.branchManager) || clean(row && row.bm);
+  const bm = bmRaw ? clean(gciCanonBm(bmRaw)) : '';
+  const spv = clean(sa && sa.mentor) || clean(part && part.mentor);
+  return { bm, spv, locked: !!(sa && (clean(sa.bm) || clean(sa.mentor))) };
+}
 function aggregateGciMonth(key){
   _gciBmMap = gciBmBuildMap();
   const rows = gciData.filter(r=>gciMonthKey(r.tanggal)===key).map(r=>Object.assign({},r,{bm:gciCanonBm(r.bm)}));
@@ -2918,7 +2952,8 @@ function aggregateGciMonth(key){
       agg.nominalBooking += Number(r.nominalBookingSpr)||0;
       agg.incomeBooking += Number(r.incomeBooking)||0;
     }
-    const bmKey = r.bm || '(Tanpa BM)';
+    const team = gciTeamOf(r.marketing, r);
+    const bmKey = team.bm || '(Tanpa BM)';
     if(!agg.byBm[bmKey]) agg.byBm[bmKey] = { total:0, booking:0, nominalBooking:0 };
     agg.byBm[bmKey].total++;
     if(cat==='booking'){
@@ -2926,7 +2961,7 @@ function aggregateGciMonth(key){
       agg.byBm[bmKey].nominalBooking += Number(r.nominalBookingSpr)||0;
     }
     const mkKey = r.marketing || '(Tanpa Marketing)';
-    if(!agg.byMarketing[mkKey]) agg.byMarketing[mkKey] = { total:0, leads:0, booking:0, nominalBooking:0, bm:r.bm||'—' };
+    if(!agg.byMarketing[mkKey]) agg.byMarketing[mkKey] = { total:0, leads:0, booking:0, nominalBooking:0, bm:team.bm||'—' };
     agg.byMarketing[mkKey].total++;
     if(cat==='booking'){
       agg.byMarketing[mkKey].booking++;
@@ -2948,20 +2983,83 @@ function gciMondayOf(dateStr){
   const diff = (day===0) ? -6 : (1-day);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()+diff);
 }
+/* ===== Aturan minggu Pencapaian (bisa diatur: state.gciWeekCfg) =====
+   mode 'month'  (default): Minggu 1 = tgl 1 s.d. Minggu pertama; berikutnya Senin-Minggu; minggu terakhir berakhir di akhir bulan.
+   mode 'full'  : Senin-Minggu penuh, boleh lintas bulan (aturan lama).
+   mode 'custom': tanggal mulai tiap minggu diisi sendiri (mis. 1,8,15,22,29); minggu terakhir berakhir di akhir bulan.
+   Kunci minggu = tanggal mulai segmen (YYYY-MM-DD). */
+function gciWeekCfg(){
+  const c = (typeof state!=='undefined' && state && state.gciWeekCfg) || {};
+  const mode = ['month','full','custom'].includes(c.mode) ? c.mode : 'month';
+  let starts = Array.isArray(c.starts) ? c.starts.map(Number).filter(n=>n>=1&&n<=31) : [];
+  starts = Array.from(new Set([1].concat(starts))).sort((x,y)=>x-y);
+  return { mode, starts };
+}
 function gciWeekKey(dateStr){
   const mon = gciMondayOf(dateStr);
   if(!mon) return null;
-  return mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0');
+  const d = new Date(dateStr);
+  const cfg = gciWeekCfg();
+  let start;
+  if(cfg.mode==='full') start = mon;
+  else if(cfg.mode==='custom'){
+    const lastDay = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+    const sd = cfg.starts.filter(x=>x<=lastDay && x<=d.getDate()).pop() || 1;
+    start = new Date(d.getFullYear(), d.getMonth(), sd);
+  } else {
+    start = (mon.getMonth()!==d.getMonth() || mon.getFullYear()!==d.getFullYear())
+      ? new Date(d.getFullYear(), d.getMonth(), 1) : mon;
+  }
+  return start.getFullYear()+'-'+String(start.getMonth()+1).padStart(2,'0')+'-'+String(start.getDate()).padStart(2,'0');
 }
 function gciWeekRangeLabel(weekKey){
   const [y,m,d] = weekKey.split('-').map(Number);
-  const monday = new Date(y, m-1, d);
-  const sunday = new Date(y, m-1, d+6);
-  const fmtShort = dt => `${dt.getDate()} ${MONTH_NAMES_ID[dt.getMonth()].slice(0,3)}`;
-  if(monday.getMonth()===sunday.getMonth()){
-    return `${monday.getDate()}-${sunday.getDate()} ${MONTH_NAMES_ID[monday.getMonth()]}`;
+  const cfg = gciWeekCfg();
+  const start = new Date(y, m-1, d);
+  if(cfg.mode==='full'){
+    const sunday = new Date(y, m-1, d+6);
+    const fmtShort = dt => `${dt.getDate()} ${MONTH_NAMES_ID[dt.getMonth()].slice(0,3)}`;
+    if(start.getMonth()===sunday.getMonth()) return `${d}-${sunday.getDate()} ${MONTH_NAMES_ID[m-1]}`;
+    return `${fmtShort(start)} - ${fmtShort(sunday)}`;
   }
-  return `${fmtShort(monday)} - ${fmtShort(sunday)}`;
+  const lastDay = new Date(y, m, 0).getDate();
+  let endDay;
+  if(cfg.mode==='custom'){
+    const next = cfg.starts.find(x=>x>d && x<=lastDay);
+    endDay = next ? next-1 : lastDay;
+  } else {
+    endDay = Math.min(d + (6 - ((start.getDay()+6)%7)), lastDay);
+  }
+  return `${d}-${endDay} ${MONTH_NAMES_ID[m-1]}`;
+}
+function gciWeekCfgDesc(){
+  const c = gciWeekCfg();
+  if(c.mode==='full') return 'Data bulan terpilih dikelompokkan per minggu kalender penuh (Senin–Minggu, boleh lintas bulan).';
+  if(c.mode==='custom') return 'Data bulan terpilih dikelompokkan per minggu dengan tanggal mulai kustom: '+c.starts.join(', ')+'. Minggu terakhir berakhir di akhir bulan.';
+  return 'Minggu 1 mulai tgl 1 sampai hari Minggu pertama, minggu berikutnya Senin–Minggu, dan minggu terakhir berakhir di akhir bulan (tgl 28–31).';
+}
+function gciWeekCfgToggle(){
+  const box = document.getElementById('gci-week-cfg');
+  if(!box) return;
+  const c = gciWeekCfg();
+  document.getElementById('gci-week-mode').value = c.mode;
+  document.getElementById('gci-week-starts').value = c.starts.join(', ');
+  gciWeekCfgModeChange();
+  box.classList.toggle('hidden');
+}
+function gciWeekCfgModeChange(){
+  const custom = document.getElementById('gci-week-mode').value==='custom';
+  document.getElementById('gci-week-starts-wrap').classList.toggle('hidden', !custom);
+}
+function gciWeekCfgSave(){
+  const mode = document.getElementById('gci-week-mode').value;
+  const starts = document.getElementById('gci-week-starts').value.split(/[^0-9]+/).filter(Boolean).map(Number).filter(n=>n>=1&&n<=31);
+  if(mode==='custom' && !starts.length){ toast('Isi minimal satu tanggal mulai, mis. 1, 8, 15, 22, 29'); return; }
+  state.gciWeekCfg = { mode, starts: Array.from(new Set([1].concat(starts))).sort((x,y)=>x-y) };
+  saveState();
+  document.getElementById('gci-week-cfg').classList.add('hidden');
+  renderPencapaian();
+  toast('Aturan minggu disimpan');
 }
 function aggregateGciWeeksInMonth(monthKey){
   const rows = gciData.filter(r=>gciMonthKey(r.tanggal)===monthKey);
@@ -2987,6 +3085,7 @@ let gciWeeklyChart = null;
 function renderGciWeekly(monthKey){
   const weeks = aggregateGciWeeksInMonth(monthKey);
   document.getElementById('gci-weekly-month-label').innerText = gciMonthLabel(monthKey);
+  const wd = document.getElementById('gci-week-desc'); if(wd) wd.innerText = gciWeekCfgDesc();
   document.getElementById('gci-weekly-body').innerHTML = weeks.length ? weeks.map(w=>`
     <tr class="border-b" style="border-color:var(--line)">
       <td class="py-2 pr-3 font-semibold">${w.label}</td>
@@ -3269,8 +3368,9 @@ function buildGciHierarchy(rows){
     const cat = classifyGciStatus(r);
     const mk = (r.marketing || '(Tanpa Marketing)').trim() || '(Tanpa Marketing)';
     const participant = findParticipantByUsername(mk);
-    const bmName = gciCanonBm((participant && participant.branchManager) ? participant.branchManager : (r.bm || '(Tanpa BM)'));
-    const spvName = (participant && participant.mentor) ? participant.mentor : '(Tanpa SPV/ABM)';
+    const team = gciTeamOf(mk, r);
+    const bmName = team.bm || '(Tanpa BM)';
+    const spvName = team.spv || '(Tanpa SPV/ABM)';
 
     if(!tree[bmName]) tree[bmName] = { total:0, booking:0, nominalBooking:0, spvs:{} };
     const bmNode = tree[bmName];
@@ -3383,10 +3483,11 @@ function renderSalesDetailModal(mk, monthKey){
     .sort((a,b)=> new Date(b.tanggal) - new Date(a.tanggal));
   const participant = state.participants.find(p=>(p.username||'').trim().toLowerCase()===mk.trim().toLowerCase());
   const displayName = participant && participant.name ? participant.name : mk;
-  const bm = rows.length ? (rows[0].bm || '—') : '—';
+  const team = gciTeamOf(mk, rows[0]);
+  const bm = team.bm || '—';
 
   document.getElementById('sales-detail-title').innerText = displayName;
-  document.getElementById('sales-detail-subtitle').innerText = `@${mk} · BM: ${bm} · ${gciMonthLabel(monthKey)} · ${rows.length} data leads & booking`;
+  document.getElementById('sales-detail-subtitle').innerText = `@${mk} · BM: ${bm}${team.spv ? ' · SPV: '+team.spv : ''} · ${gciMonthLabel(monthKey)} · ${rows.length} data leads & booking`;
 
   let leadsCount=0, bookingCount=0, nominalTotal=0;
   rows.forEach(r=>{
@@ -3602,7 +3703,7 @@ async function exportPencapaianExcel(){
     rowsInWeek.forEach((r,idx)=>{
       const cat = classifyGciStatus(r);
       styleBodyRow(wsWeekly.addRow([
-        w.label, r.tanggal||'-', r.nama||'-', r.marketing||'-', r.bm||'-', r.status||'-', GCI_STATUS_LABELS[cat]
+        w.label, r.tanggal||'-', r.nama||'-', r.marketing||'-', gciTeamOf(r.marketing, r).bm||'-', r.status||'-', GCI_STATUS_LABELS[cat]
       ]), idx, true);
     });
   });
