@@ -3087,6 +3087,7 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
       <p class="text-xs font-extrabold">AI Assistant · SalesPro</p>
     </div>
     <div class="flex items-center gap-3" onclick="event.stopPropagation()">
+      <button id="ai-chat-voice-btn" onclick="toggleAIChatVoice()" title="Suara jawaban AI" class="text-white/80 hover:text-white"><i class="fa-solid fa-volume-xmark"></i></button>
       <button onclick="clearAIChat()" title="Hapus riwayat" class="text-white/80 hover:text-white"><i class="fa-solid fa-broom"></i></button>
       <button id="ai-chat-minimize-btn" onclick="toggleMinimizeAIChat()" title="Minimize" class="text-white/80 hover:text-white"><i class="fa-solid fa-minus"></i></button>
       <button onclick="closeAIChat()" title="Tutup" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
@@ -12937,6 +12938,7 @@ function openAIChat(){
   panel.classList.remove('hidden');
   panel.style.display = 'flex';
   setAIChatMinimized(false);
+  renderAIChatVoiceBtn();
   if(!aiChatHistory.length) renderAIChatMessages();
   setTimeout(()=>document.getElementById('ai-chat-input')?.focus(), 50);
 }
@@ -12944,6 +12946,7 @@ function closeAIChat(){
   const panel = document.getElementById('ai-chat-panel');
   panel.classList.add('hidden');
   panel.style.display = 'none';
+  aiChatStopSpeak();
 }
 function setAIChatMinimized(minimized){
   const panel = document.getElementById('ai-chat-panel');
@@ -12971,11 +12974,78 @@ function renderAIChatMessages(){
     box.innerHTML = '<div class="text-[11px] text-slate-400 text-center py-6">👋 Halo! Aku AI Assistant SalesPro Academy.<br>Tanya soal materi sales, minta latihan closing, ringkasan performa peserta, atau pencapaian sales per bulan (mis. "pencapaian semua sales bulan Desember 2026").</div>';
     return;
   }
-  box.innerHTML = aiChatHistory.map(m=>`
+  box.innerHTML = aiChatHistory.map((m,idx)=>`
     <div class="flex ${m.role==='user'?'justify-end':'justify-start'} mb-2">
-      <div class="max-w-[85%] px-3 py-2 rounded-xl text-xs ${m.role==='user' ? 'text-white' : 'bg-slate-100 text-slate-700'}" style="${m.role==='user'?'background:var(--brand-600)':''}">${escapeHtml(m.content).replace(/\n/g,'<br>')}</div>
+      <div class="max-w-[85%] flex flex-col ${m.role==='user'?'items-end':'items-start'}">
+        <div class="px-3 py-2 rounded-xl text-xs ${m.role==='user' ? 'text-white' : 'bg-slate-100 text-slate-700'}" style="${m.role==='user'?'background:var(--brand-600)':''}">${escapeHtml(m.content).replace(/\n/g,'<br>')}</div>
+        ${m.role==='assistant' ? `<button onclick="aiChatSpeakMessage(${idx})" title="Bacakan jawaban ini" aria-label="Bacakan jawaban ini" class="mt-1 text-[10px] text-slate-400 hover:text-slate-600"><i class="fa-solid fa-volume-high mr-1"></i>Bacakan</button>` : ''}
+      </div>
     </div>`).join('');
   box.scrollTop = box.scrollHeight;
+}
+/* ===== Suara jawaban AI (Text-to-Speech, Web Speech API) ===== */
+let aiChatVoiceOn = false;
+function aiChatVoiceSupported(){ return ('speechSynthesis' in window) && (typeof SpeechSynthesisUtterance !== 'undefined'); }
+function aiChatPickVoice(){
+  const voices = window.speechSynthesis.getVoices() || [];
+  return voices.find(v=>/^id([-_]|$)/i.test(v.lang)) || voices.find(v=>/indonesia/i.test(v.name)) || null;
+}
+function aiChatSpeakableText(t){
+  return String(t||'')
+    .replace(/⚠️/g,'Peringatan. ')
+    .replace(/✅/g,'')
+    .replace(/\*\*([^*]+)\*\*/g,'$1')
+    .replace(/`([^`]+)`/g,'$1')
+    .replace(/[*_`#>•]/g,' ')
+    .replace(/\[(\d+)\]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+function aiChatStopSpeak(){
+  if(aiChatVoiceSupported()) window.speechSynthesis.cancel();
+}
+function aiChatSpeak(text){
+  if(!aiChatVoiceSupported()) return;
+  const clean = aiChatSpeakableText(text);
+  if(!clean) return;
+  aiChatStopSpeak();
+  const voice = aiChatPickVoice();
+  // Potong per kalimat (maks ±220 karakter) supaya stabil di semua browser.
+  const chunks = [];
+  let cur = '';
+  (clean.match(/[^.!?]+[.!?]*/g) || [clean]).forEach(s=>{
+    s = s.trim(); if(!s) return;
+    if(cur && (cur.length + 1 + s.length) > 220){ chunks.push(cur); cur = s; }
+    else cur = cur ? cur + ' ' + s : s;
+  });
+  if(cur) chunks.push(cur);
+  chunks.forEach(c=>{
+    const u = new SpeechSynthesisUtterance(c);
+    u.lang = 'id-ID';
+    u.rate = 0.98;
+    if(voice) u.voice = voice;
+    window.speechSynthesis.speak(u);
+  });
+}
+function aiChatSpeakMessage(idx){
+  const m = aiChatHistory[idx];
+  if(m && m.role === 'assistant') aiChatSpeak(m.content);
+}
+function renderAIChatVoiceBtn(){
+  const b = document.getElementById('ai-chat-voice-btn');
+  if(!b) return;
+  b.innerHTML = aiChatVoiceOn ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-volume-xmark"></i>';
+  b.title = aiChatVoiceOn ? 'Suara jawaban AI: aktif (klik untuk matikan)' : 'Suara jawaban AI: nonaktif (klik untuk aktifkan)';
+}
+function toggleAIChatVoice(){
+  if(!aiChatVoiceSupported()){
+    if(typeof toast === 'function') toast('Browser ini tidak mendukung suara.');
+    return;
+  }
+  aiChatVoiceOn = !aiChatVoiceOn;
+  if(!aiChatVoiceOn) aiChatStopSpeak();
+  renderAIChatVoiceBtn();
+  if(aiChatVoiceOn) aiChatSpeak('Suara jawaban AI aktif.');
 }
 async function sendAIChatMessage(){
   const input = document.getElementById('ai-chat-input');
@@ -12992,6 +13062,7 @@ async function sendAIChatMessage(){
     const sys = `Kamu adalah AI Assistant di aplikasi SalesPro Academy, aplikasi resume & training untuk tim sales. Jawab dalam Bahasa Indonesia, singkat, praktis, dan ramah. Kamu bisa membantu: menjawab pertanyaan materi sales/closing, membuatkan simulasi role-play, memberi saran coaching, dan menjawab pertanyaan spesifik berdasarkan DATA LENGKAP aplikasi berikut ini (kalau user tanya soal peserta/bulan/target tertentu, cari di data ini dulu sebelum bilang tidak tahu):\n\n${buildFullAppContext()}`;
     const reply = await callAI(aiChatHistory.slice(-12), sys);
     aiChatHistory.push({role:'assistant', content:reply});
+    if(aiChatVoiceOn) aiChatSpeak(reply);
   }catch(e){
     aiChatHistory.push({role:'assistant', content:'⚠️ ' + (e.friendly || e.message)});
   }finally{
@@ -13005,6 +13076,7 @@ function handleAIChatKeydown(ev){
 }
 async function clearAIChat(){
   if(!await customConfirm('Hapus riwayat obrolan AI ini?')) return;
+  aiChatStopSpeak();
   aiChatHistory = [];
   renderAIChatMessages();
 }
