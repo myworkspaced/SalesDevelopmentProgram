@@ -366,8 +366,398 @@
 
   @media print{ #sidebar, header, .no-print{ display:none !important; } }
 </style>
+<style>
+/* =========================================================================
+   DESIGN LAYER v2 — ENTERPRISE CLEAN
+   Lapisan penyempurnaan visual di atas komponen yang sudah ada.
+   Hanya mengatur tampilan (warna, tipografi, jarak, border) — tidak
+   menyentuh logika aplikasi, ID, atau fungsi apa pun.
+   ========================================================================= */
+
+/* ---------- 1. Design token ---------- */
+:root{
+  /* Brand: teal korporat dengan kontras teks yang lebih aman */
+  --brand-50:#f0fdfa; --brand-100:#ccfbf1; --brand-200:#99f6e4;
+  --brand-400:#2dd4bf; --brand-500:#14b8a6; --brand-600:#0f766e; --brand-700:#115e59;
+
+  --paper:#f6f7f9; --surface:#ffffff;
+  --line:#e6e9ef; --line-strong:#d5dbe4;
+  --ink:#0b1220; --muted:#5b6472; --faint:#98a2b3;
+
+  --shadow-sm:0 1px 2px rgba(16,24,40,.04);
+  --shadow-md:0 6px 20px -6px rgba(16,24,40,.10);
+  --shadow-lg:0 24px 56px -20px rgba(16,24,40,.28);
+
+  --radius:14px; --radius-sm:9px;
+}
+
+/* ---------- 2. Tipografi dasar ---------- */
+body{
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  font-size:.875rem;
+  line-height:1.5;
+  letter-spacing:-.006em;
+}
+h1,h2,h3,h4,h5,h6,
+#page-title,
+.font-extrabold{ font-family:'Plus Jakarta Sans','Inter',sans-serif; }
+main{ font-variant-numeric:tabular-nums; }
+::selection{ background:rgba(20,184,166,.22); }
+
+/* Angka metrik lebih rapat & konsisten */
+main .text-2xl,
+main .text-3xl{ font-family:'Plus Jakarta Sans',sans-serif; letter-spacing:-.03em; }
+
+/* ---------- 3. Sidebar ---------- */
+#sidebar{
+  background:#fff;
+  border-right:1px solid var(--line);
+  box-shadow:1px 0 0 rgba(16,24,40,.02);
+}
+#sidebar > div:first-child{ height:64px; border-bottom:1px solid #f1f4f8 !important; }
+#sidebar .brand-copy p:first-child{
+  font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:.9rem; font-weight:700; letter-spacing:-.02em;
+}
+#sidebar .brand-copy p:last-child{
+  font-size:9px; font-weight:600; letter-spacing:.09em;
+  text-transform:uppercase; color:var(--faint); margin-top:3px;
+}
+#sidebar nav{ padding:14px 12px 18px !important; }
+
+.nav-item{
+  position:relative;
+  gap:10px;
+  padding:8px 10px;
+  border-radius:8px;
+  color:#4a5565;
+  font-size:.8125rem;
+  font-weight:500;
+  letter-spacing:0;
+}
+.nav-item .icon{ width:16px; font-size:.78rem; opacity:.7; transition:color .15s, opacity .15s; }
+.nav-item:hover{ background:#f5f7fa; color:var(--ink); }
+.nav-item:hover .icon{ opacity:1; color:var(--brand-600); }
+.nav-item.active{
+  background:rgba(15,118,110,.075);
+  color:#0b4f4a;
+  font-weight:600;
+  box-shadow:inset 2.5px 0 0 0 var(--brand-600);
+}
+.nav-item.active .icon{ opacity:1; color:var(--brand-600); }
+#sidebar.collapsed .nav-item{ padding:8px 0 !important; }
+
+.eyebrow{
+  font-size:9.5px; font-weight:700; letter-spacing:.09em;
+  text-transform:uppercase; color:#667085;
+}
+#sidebar .sidebar-foot{
+  font-size:9.5px; letter-spacing:.02em; color:#8b95a5; line-height:1.5;
+  border-top:1px solid #f1f4f8; padding-top:12px; margin-top:14px;
+}
+
+/* ---------- 4. Top bar ---------- */
+header{
+  background:rgba(255,255,255,.92) !important;
+  border-bottom:1px solid var(--line) !important;
+  box-shadow:0 1px 2px rgba(16,24,40,.03);
+  backdrop-filter:saturate(180%) blur(12px);
+  -webkit-backdrop-filter:saturate(180%) blur(12px);
+}
+#page-eyebrow{
+  font-size:9px !important; font-weight:700 !important;
+  letter-spacing:.1em !important; color:var(--brand-600) !important;
+}
+#page-title{ font-size:15px !important; font-weight:700 !important; color:var(--ink); }
+
+#sidebar-toggle-btn{ border-radius:8px; color:#667085; }
+#sidebar-toggle-btn:hover{ background:#f2f4f7; color:var(--ink); }
+
+#global-search-wrap .field{
+  background:#f7f9fb;
+  border-color:transparent;
+  box-shadow:inset 0 0 0 1px var(--line);
+  padding-top:7px !important; padding-bottom:7px !important;
+}
+#global-search-wrap .field:focus{
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(20,184,166,.16), inset 0 0 0 1px var(--brand-500);
+}
+#global-search-wrap kbd{ font-family:'JetBrains Mono',monospace; font-size:9.5px; }
+
+#topbar-actions{
+  gap:4px;
+  padding-left:10px;
+  margin-left:2px;
+  border-left:1px solid var(--line);
+}
+#topbar-actions button{
+  border-radius:8px; color:#667085; width:32px; height:32px;
+  transition:background .15s, color .15s;
+}
+
+/* ---------- 5. Kartu & permukaan ---------- */
+.card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);
+  transition:box-shadow .18s ease, border-color .18s ease;
+}
+.card:hover{ box-shadow:var(--shadow-md); border-color:#dde2ea; }
+
+.kpi{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);
+  padding:18px 20px;
+  transition:box-shadow .18s ease, border-color .18s ease;
+}
+.kpi:hover, .resumekpi-card:hover{
+  transform:none;
+  box-shadow:var(--shadow-md);
+  border-color:#dde2ea;
+}
+.resumekpi-card{ transition:box-shadow .18s, border-color .18s; }
+
+/* ---------- 6. Tombol ---------- */
+.btn-primary,.btn-ghost,.btn-danger{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  font-family:'Inter',sans-serif;
+  font-size:.8125rem; line-height:1.25; white-space:nowrap;
+  padding:8px 14px;
+  border-radius:var(--radius-sm);
+  transition:background .15s, border-color .15s, box-shadow .15s, color .15s;
+}
+.btn-primary{
+  background:var(--brand-600); color:#fff; font-weight:600;
+  box-shadow:0 1px 2px rgba(16,24,40,.10), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.btn-primary:hover{ background:var(--brand-700); }
+.btn-ghost{
+  background:#fff; color:#3f4a5a; font-weight:500;
+  border:1px solid var(--line-strong);
+  box-shadow:0 1px 2px rgba(16,24,40,.03);
+}
+.btn-ghost:hover{ background:#f8fafc; border-color:#c3cbd6; color:var(--ink); }
+.btn-danger{
+  background:#d92d20; color:#fff; font-weight:600;
+  box-shadow:0 1px 2px rgba(16,24,40,.10), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.btn-danger:hover{ background:#b42318; }
+
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible{
+  outline:2px solid rgba(15,118,110,.55);
+  outline-offset:2px;
+}
+
+/* ---------- 7. Form ---------- */
+.field{
+  font-family:'Inter',sans-serif;
+  font-size:.8125rem;
+  color:var(--ink);
+  background:#fff;
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  padding:7px 11px;
+  box-shadow:0 1px 1px rgba(16,24,40,.02);
+  transition:border-color .15s, box-shadow .15s, background .15s;
+}
+.field:focus{
+  border-color:var(--brand-500);
+  box-shadow:0 0 0 3px rgba(20,184,166,.16);
+}
+.field::placeholder{ color:#98a2b3; }
+select.field{ padding-right:26px; }
+input[type="checkbox"], input[type="radio"]{ accent-color:var(--brand-600); }
+
+/* ---------- 8. Badge ---------- */
+.badge{
+  padding:2px 8px;
+  border-radius:6px;
+  font-size:.6875rem;
+  font-weight:600;
+  letter-spacing:0;
+  white-space:nowrap;
+  box-shadow:inset 0 0 0 1px rgba(16,24,40,.05);
+}
+.badge-green{ background:#ecfdf3; color:#067647; box-shadow:inset 0 0 0 1px #abefc6; }
+.badge-amber{ background:#fffaeb; color:#b54708; box-shadow:inset 0 0 0 1px #fedf89; }
+.badge-slate{ background:#f8f9fb; color:#475467; box-shadow:inset 0 0 0 1px #e4e7ec; }
+.badge-red{ background:#fef3f2; color:#b42318; box-shadow:inset 0 0 0 1px #fecdca; }
+.badge-blue{ background:#eff8ff; color:#175cd3; box-shadow:inset 0 0 0 1px #b2ddff; }
+.badge-purple{ background:#f9f5ff; color:#6941c6; box-shadow:inset 0 0 0 1px #d6bbfb; }
+
+/* ---------- 9. Tabel data ---------- */
+main table{ border-collapse:separate; border-spacing:0; width:100%; }
+main thead th{
+  background:#f9fafb !important;
+  color:#667085 !important;
+  font-family:'Inter',sans-serif !important;
+  font-size:10.5px !important;
+  font-weight:600 !important;
+  letter-spacing:.06em !important;
+  text-transform:uppercase !important;
+  border-bottom:1px solid var(--line) !important;
+  white-space:nowrap;
+}
+main tbody td{
+  color:#344054;
+  border-bottom:1px solid #f1f3f7;
+  vertical-align:middle;
+}
+/* Teks sekunder di dalam tabel (posisi, persentase) jangan terlalu pudar */
+main tbody td .text-slate-400,
+main tbody td.text-slate-400{ color:#5b6472; }
+/* Label kecil uppercase (9-10px) dinaikkan kontrasnya agar terbaca */
+[class*="text-slate-400"].uppercase{ color:#5b6472 !important; }
+main tbody tr:last-child td{ border-bottom:none; }
+main tbody tr{ transition:background .12s ease; }
+main tbody tr:hover td{ background:#fafbfc; }
+main tbody td .font-bold, main tbody td .font-semibold{ color:#1d2939; }
+
+/* ---------- 10. Dialog, toast, progress ---------- */
+.dialog-overlay,.modal-overlay{
+  background:rgba(11,18,32,.45) !important;
+  backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+}
+.dialog-box{
+  border-radius:16px;
+  border:1px solid rgba(16,24,40,.06);
+  box-shadow:0 32px 80px -24px rgba(16,24,40,.38);
+  padding:24px;
+}
+.dialog-message{ color:#475467; font-size:.8125rem; line-height:1.6; }
+.dialog-icon{ width:38px; height:38px; }
+.dialog-icon.warn{ background:#fef3f2; color:#d92d20; }
+.dialog-icon.info{ background:#ecfdf3; color:var(--brand-600); }
+
+.toast-item{
+  background:#101828;
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:10px;
+  font-weight:500;
+  box-shadow:0 12px 32px -8px rgba(16,24,40,.4);
+}
+
+.progress-track{ height:6px; background:#eef1f5; }
+.progress-fill{ background:linear-gradient(90deg,#2dd4bf,#0f766e); }
+
+/* ---------- 11. Daftar & kuis ---------- */
+.lesson-row{
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:12px 14px;
+  background:#fff;
+}
+.lesson-row:hover{ border-color:#b9e6df; background:#fbfefd; box-shadow:none; }
+.quiz-option{ border-radius:9px; padding:10px 13px; }
+.quiz-option.selected{ border-color:var(--brand-600); background:var(--brand-50); }
+.module-drag-handle{ color:#c3cbd6; }
+
+/* ---------- 12. Login ---------- */
+#login-screen .card{
+  border-radius:18px;
+  padding:34px 32px !important;
+  border:1px solid rgba(255,255,255,.5);
+  box-shadow:0 32px 80px -24px rgba(0,0,0,.55);
+}
+#login-screen .card .field{ border-color:var(--line-strong); }
+#login-screen .card .field:focus{ border-color:var(--brand-500); }
+
+/* ---------- 13. Scrollbar ---------- */
+::-webkit-scrollbar{ width:8px; height:8px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-thumb{
+  background:#cfd6e0; border-radius:8px;
+  border:2px solid transparent; background-clip:padding-box;
+}
+::-webkit-scrollbar-thumb:hover{ background:#aab4c2; background-clip:padding-box; }
+
+/* Ruang bawah agar tombol AI mengambang tidak menutupi isi terakhir */
+main{ padding-bottom:96px !important; }
+@media print{ main{ padding-bottom:0 !important; } }
+
+/* ---------- 14. TEMA ALTERNATIF: BLUE SEA EMERALD ---------- */
+/* Palet laut dalam + aksen emerald. Aktif lewat class .theme-ocean di <body>. */
+body.theme-ocean{
+  --brand-50:#eef7fb;
+  --brand-100:#d7ecf6;
+  --brand-200:#a9d7e8;
+  --brand-400:#3ba9c9;
+  --brand-500:#0f7f9e;
+  --brand-600:#0b5f80;
+  --brand-700:#08475f;
+  --paper:#f4f8fa;
+}
+body.theme-ocean ::selection{ background:rgba(16,185,129,.22); }
+
+body.theme-ocean header{ position:relative; }
+body.theme-ocean header::after{
+  content:''; position:absolute; left:0; right:0; bottom:-1px; height:2px;
+  background:linear-gradient(90deg,#0b5f80,#10b981);
+  pointer-events:none;
+}
+body.theme-ocean #page-eyebrow{ color:#059669 !important; }
+
+body.theme-ocean .nav-item:hover .icon,
+body.theme-ocean .nav-item.active .icon{ color:var(--brand-600); }
+body.theme-ocean .nav-item.active{
+  background:rgba(11,95,128,.075);
+  color:#08475f;
+  box-shadow:none;
+}
+body.theme-ocean .nav-item.active::before{
+  content:''; position:absolute; left:0; top:7px; bottom:7px; width:2.5px;
+  border-radius:2px; background:linear-gradient(180deg,#0b5f80,#10b981);
+}
+
+body.theme-ocean button:focus-visible,
+body.theme-ocean a:focus-visible,
+body.theme-ocean [role="button"]:focus-visible{ outline-color:rgba(11,95,128,.55); }
+body.theme-ocean .field:focus{ border-color:#0f7f9e; box-shadow:0 0 0 3px rgba(11,95,128,.14); }
+body.theme-ocean #global-search-wrap .field:focus{
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(11,95,128,.14), inset 0 0 0 1px var(--brand-500);
+}
+
+body.theme-ocean .btn-primary{
+  background:var(--brand-600);
+}
+body.theme-ocean .btn-primary:hover{
+  background:var(--brand-700);
+}
+/* Ring SVG (leaflet & skor) memakai gradient yang sama dengan brand */
+body.theme-ocean #g1 stop:first-child,
+body.theme-ocean #gKpi stop:first-child{ stop-color:#0f7f9e; }
+body.theme-ocean #g1 stop:last-child,
+body.theme-ocean #gKpi stop:last-child{ stop-color:#10b981; }
+body.theme-ocean .progress-fill{ background:linear-gradient(90deg,#0f7f9e,#10b981); }
+body.theme-ocean .lesson-row:hover{ border-color:#b6dcea; background:#f8fcfd; }
+body.theme-ocean .quiz-option.selected{ background:#eff8fb; }
+body.theme-ocean #login-overlay{
+  background-image:linear-gradient(135deg,rgba(6,26,42,.68),rgba(4,84,64,.55)) !important;
+}
+
+/* Tombol ganti tema di top bar */
+#theme-toggle .i-ocean{ display:none; }
+body.theme-ocean #theme-toggle .i-teal{ display:none; }
+body.theme-ocean #theme-toggle .i-ocean{ display:inline; }
+body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-50); }
+
+/* ---------- 15. Cetak ---------- */
+@media print{
+  body{ background:#fff; }
+  .card{ box-shadow:none !important; border-color:#d0d5dd !important; }
+}
+</style>
 </head>
 <body class="h-full">
+<script>try{ if(localStorage.getItem('salespro-theme')==='ocean') document.body.classList.add('theme-ocean'); }catch(e){}</script>
 
 <!-- LOGIN SCREEN -->
 <div id="login-screen" class="fixed inset-0 z-[100] flex items-center justify-end p-4 md:pr-16 overflow-hidden">
@@ -375,7 +765,7 @@
     <source src="login-bg.webm" type="video/webm">
     <source src="login-bg.mp4" type="video/mp4">
   </video>
-  <div class="absolute inset-0" style="z-index:1;background-image:linear-gradient(135deg,rgba(15,23,42,.62),rgba(19,78,58,.55))"></div>
+  <div id="login-overlay" class="absolute inset-0" style="z-index:1;background-image:linear-gradient(135deg,rgba(15,23,42,.62),rgba(19,78,58,.55))"></div>
   <div class="card p-8 w-full max-w-sm" style="position:relative;z-index:2">
     <div class="flex flex-col items-center text-center mb-6">
       <div class="w-16 h-16 rounded-xl flex items-center justify-center mb-3 overflow-hidden bg-white">
@@ -476,7 +866,7 @@
       <a href="#" onclick="switchTab('settings');return false" id="nav-settings" class="nav-item">
         <i class="icon fa-solid fa-gear"></i><span>Pengaturan</span>
       </a>
-      <p class="sidebar-foot px-3 mt-3 text-[10px] leading-tight text-center text-slate-400">This app develop by<br>HR Training &amp; Development</p>
+      <p class="sidebar-foot px-3 mt-3 text-[10px] leading-tight text-center text-slate-400">Dikembangkan oleh<br>HR Training &amp; Development</p>
     </nav>
 
   </aside>
@@ -485,7 +875,7 @@
 
   <!-- MAIN -->
   <div id="main-content" class="flex-1 flex flex-col h-full overflow-hidden sidebar-shift">
-    <header class="flex items-center gap-4 h-14 px-6 sticky top-0 z-30" style="border-bottom:1px solid var(--line);background:#fff">
+    <header class="flex items-center gap-4 h-14 px-4 sm:px-6 sticky top-0 z-30">
       <div class="flex items-center gap-4 flex-shrink-0">
         <button id="sidebar-toggle-btn" onclick="toggleSidebar()" title="Buka/kunci sidebar" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-bars"></i></button>
         <div>
@@ -499,18 +889,22 @@
         <kbd class="hidden md:inline-block absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-300 border border-slate-200 rounded px-1.5 py-0.5 pointer-events-none">Ctrl+K</kbd>
         <div id="global-search-results" class="hidden absolute left-0 right-0 mt-1 card p-2 max-h-[70vh] overflow-y-auto z-50 shadow-lg"></div>
       </div>
-      <div class="flex items-center gap-2 flex-shrink-0">
-        <button onclick="window.print()" title="Cetak" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-print text-sm"></i></button>
-        <button onclick="logoutAdmin()" title="Keluar" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 flex items-center justify-center"><i class="fa-solid fa-right-from-bracket text-sm"></i></button>
+      <div id="topbar-actions" class="flex items-center flex-shrink-0">
+        <button id="theme-toggle" onclick="toggleTheme()" title="Tema: Teal Korporat (klik untuk Blue Sea Emerald)" aria-label="Ganti tema tampilan">
+          <i class="fa-solid fa-leaf text-sm i-teal"></i>
+          <i class="fa-solid fa-droplet text-sm i-ocean"></i>
+        </button>
+        <button onclick="window.print()" title="Cetak" aria-label="Cetak halaman" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-print text-sm"></i></button>
+        <button onclick="logoutAdmin()" title="Keluar" aria-label="Keluar dari akun admin" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 flex items-center justify-center"><i class="fa-solid fa-right-from-bracket text-sm"></i></button>
       </div>
     </header>
 
-    <main class="flex-1 overflow-y-auto p-5 md:p-7">
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
 
       <!-- ================= DASHBOARD ================= -->
       <div id="tab-dashboard" class="space-y-5">
         <div class="card p-3.5 flex items-center gap-2 flex-wrap">
-          <i class="fa-solid fa-filter text-slate-300 text-xs"></i>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mr-1"><i class="fa-solid fa-filter text-[10px]"></i>Filter</span>
           <select id="filter-bln" class="field !mt-0 !w-auto !py-1.5 !text-xs" onchange="applyDashboardFilter()">
             <option value="">Semua Bulan</option>
           </select>
@@ -1154,7 +1548,7 @@
           <button id="modul-select-toggle-btn" class="btn-ghost" onclick="toggleModuleSelectMode()"><i class="fa-solid fa-check-double mr-1"></i>Pilih Massal</button>
           <button id="modul-bulk-delete-btn" class="btn-ghost hidden" style="color:#dc2626;border-color:#fecaca" onclick="bulkDeleteModules()"><i class="fa-solid fa-trash-can mr-1"></i>Hapus Terpilih (<span id="modul-selected-count">0</span>)</button>
         </div>
-        <div id="modules-list" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+        <div id="modules-list" class="grid grid-cols-1 xl:grid-cols-2 gap-5"></div>
       </div>
 
       <!-- ================= QUIZ ================= -->
@@ -2681,7 +3075,7 @@
 </div>
 
 <!-- AI Chat Assistant: floating button -->
-<button id="ai-chat-fab" onclick="openAIChat()" class="hidden no-print" style="position:fixed;bottom:22px;right:22px;z-index:70;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--brand-500),var(--brand-700));color:#fff;box-shadow:0 10px 24px -6px rgba(16,163,122,.5);align-items:center;justify-content:center;font-size:1.15rem;border:none;cursor:pointer">
+<button id="ai-chat-fab" onclick="openAIChat()" aria-label="Buka asisten AI" class="hidden no-print" style="position:fixed;bottom:22px;right:22px;z-index:70;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--brand-500),var(--brand-700));color:#fff;box-shadow:0 10px 24px -6px rgba(16,163,122,.5);align-items:center;justify-content:center;font-size:1.15rem;border:none;cursor:pointer">
   <i class="fa-solid fa-wand-magic-sparkles"></i>
 </button>
 
@@ -2702,7 +3096,7 @@
     <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3"></div>
     <div class="p-2 border-t flex items-center gap-2" style="border-color:var(--line)">
       <textarea id="ai-chat-input" rows="1" onkeydown="handleAIChatKeydown(event)" placeholder="Tanya sesuatu..." class="field !mt-0 flex-1 resize-none" style="max-height:80px"></textarea>
-      <button onclick="sendAIChatMessage()" class="btn-primary !px-3"><i class="fa-solid fa-paper-plane"></i></button>
+      <button onclick="sendAIChatMessage()" aria-label="Kirim pesan" class="btn-primary !px-3"><i class="fa-solid fa-paper-plane"></i></button>
     </div>
   </div>
 </div>
@@ -6366,6 +6760,30 @@ function closeSidebarForce(){
   else { sidebarPinned = false; }
   applySidebarLayout();
 }
+
+/* ---------- Tema tampilan ----------
+   Dua tema: "teal" (Teal Korporat, default) dan "ocean" (Blue Sea Emerald).
+   Hanya mengubah class di <body> + preferensi di localStorage. */
+function currentTheme(){
+  return document.body.classList.contains('theme-ocean') ? 'ocean' : 'teal';
+}
+function applyTheme(name){
+  const ocean = name === 'ocean';
+  document.body.classList.toggle('theme-ocean', ocean);
+  const btn = document.getElementById('theme-toggle');
+  if(btn){
+    btn.title = ocean
+      ? 'Tema: Blue Sea Emerald (klik untuk Teal Korporat)'
+      : 'Tema: Teal Korporat (klik untuk Blue Sea Emerald)';
+    btn.setAttribute('aria-label', btn.title);
+  }
+}
+function toggleTheme(){
+  const next = currentTheme() === 'ocean' ? 'teal' : 'ocean';
+  applyTheme(next);
+  try{ localStorage.setItem('salespro-theme', next); }catch(e){}
+  try{ document.dispatchEvent(new CustomEvent('themechange', { detail:{ theme:next } })); }catch(e){}
+}
 function cancelSidebarAutoClose(){}
 function scheduleSidebarAutoClose(){}
 function closeSidebarOnNavigate(){
@@ -8578,10 +8996,10 @@ function renderPesertaDetail(id){
         <p class="text-xs text-slate-400 mt-0.5"><i class="fa-solid fa-phone mr-1"></i>${escapeHtml(p.noHp) || 'No HP belum diisi'}</p>
       </div>
       <div class="flex flex-col gap-1.5 flex-shrink-0">
-        <button class="h-9 px-3 rounded-full flex items-center justify-center gap-1.5 text-white text-xs font-bold ${p.noHp?'':'opacity-40 cursor-not-allowed'}" style="background:#25D366" ${p.noHp?`onclick="sendWaMateriReminder('${p.id}','wajib')"`:'disabled'} title="${p.noHp ? 'Kirim reminder Training Wajib via WhatsApp' : 'No HP belum diisi'}">
+        <button class="h-9 px-3 rounded-lg flex items-center justify-center gap-1.5 text-xs font-semibold ${p.noHp?'':'opacity-40 cursor-not-allowed'}" style="background:#ecfdf3;color:#067647;border:1px solid #abefc6" ${p.noHp?`onclick="sendWaMateriReminder('${p.id}','wajib')"`:'disabled'} title="${p.noHp ? 'Kirim reminder Training Wajib via WhatsApp' : 'No HP belum diisi'}">
           <i class="fa-brands fa-whatsapp"></i> Wajib
         </button>
-        ${additionalModules().length ? `<button class="h-9 px-3 rounded-full flex items-center justify-center gap-1.5 text-white text-xs font-bold" style="background:#f59e0b" onclick="openAdditionalMateriModal('${p.id}')" title="Lihat & kirim materi Additional yang relevan buat peserta ini">
+        ${additionalModules().length ? `<button class="h-9 px-3 rounded-lg flex items-center justify-center gap-1.5 text-xs font-semibold" style="background:#fffaeb;color:#b54708;border:1px solid #fedf89" onclick="openAdditionalMateriModal('${p.id}')" title="Lihat & kirim materi Additional yang relevan buat peserta ini">
           <i class="fa-solid fa-list-check"></i> Additional
         </button>` : ''}
       </div>
@@ -9028,11 +9446,11 @@ function renderModules(){
         : '';
     const tags = `${m.day?`<span class="badge badge-slate ml-1">${escapeHtml(m.day)}</span>`:''} <span class="badge ${(m.kategori||'wajib')==='additional'?'badge-amber':'badge-green'} ml-1">${(m.kategori||'wajib')==='additional'?'Additional':'Wajib'}</span>${m.grup?` <span class="badge badge-blue ml-1">${escapeHtml(m.grup)}</span>`:''}${m.divisi?` <span class="badge badge-purple ml-1">${escapeHtml(m.divisi)}</span>`:''}`;
     return `<div class="card module-card p-5 ${isSelected?'module-selected':''}" data-module-id="${m.id}">
-      <div class="flex items-start justify-between mb-3">
-        <div class="flex items-center gap-3">
+      <div class="flex items-start justify-between mb-3 gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
           ${leftControl}
           <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:#f0fdf6;color:var(--brand-600)"><i class="fa-solid ${m.icon}"></i></div>
-          <div><p class="font-bold text-sm">${escapeHtml(m.title)} ${tags}</p><p class="text-xs text-slate-400">${escapeHtml(m.desc)}</p></div>
+          <div class="min-w-0 flex-1"><p class="font-bold text-sm break-words">${escapeHtml(m.title)} ${tags}</p><p class="text-xs text-slate-400 break-words">${escapeHtml(m.desc)}</p></div>
         </div>
         ${moduleSelectMode ? '' : `<div class="flex items-center gap-1 flex-shrink-0">
           <button class="text-slate-300 hover:text-emerald-600 text-xs px-1" title="Edit modul" onclick="openEditModule('${m.id}')"><i class="fa-solid fa-pen"></i></button>
@@ -9951,9 +10369,9 @@ function renderParticipantsPagination(total, totalPages, startIdx, shownCount){
       ${sizeSelectHtml}
     </div>
     <div class="flex items-center gap-1">
-      <button class="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent" ${participantPage<=1?'disabled':''} onclick="setParticipantPage(${participantPage-1})"><i class="fa-solid fa-chevron-left"></i></button>
+      <button aria-label="Halaman sebelumnya" class="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent" ${participantPage<=1?'disabled':''} onclick="setParticipantPage(${participantPage-1})"><i class="fa-solid fa-chevron-left"></i></button>
       ${pageButtons}
-      <button class="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent" ${participantPage>=totalPages||participantPageSize==='all'?'disabled':''} onclick="setParticipantPage(${participantPage+1})"><i class="fa-solid fa-chevron-right"></i></button>
+      <button aria-label="Halaman berikutnya" class="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent" ${participantPage>=totalPages||participantPageSize==='all'?'disabled':''} onclick="setParticipantPage(${participantPage+1})"><i class="fa-solid fa-chevron-right"></i></button>
     </div>`;
 }
 let editingParticipantId = null;
@@ -10643,9 +11061,9 @@ function downloadCertificate(id){
 
     <div style="padding-top:36px">
       <div style="display:flex;align-items:center;justify-content:center;gap:22px;margin-bottom:18px">
-        <img src="${CERT_LOGO_1}" style="height:34px;object-fit:contain">
+        <img src="${CERT_LOGO_1}" alt="" style="height:34px;object-fit:contain">
         <div style="width:1px;height:26px;background:#cbd5e1"></div>
-        <img src="${CERT_LOGO_2}" style="height:34px;object-fit:contain">
+        <img src="${CERT_LOGO_2}" alt="" style="height:34px;object-fit:contain">
       </div>
 
       <p style="font-size:40px;font-weight:800;color:#7c9473;letter-spacing:2px;margin:0">SERTIFIKAT</p>
@@ -12486,6 +12904,23 @@ function buildFullAppContext(){
   lines.push(`\nSUPPORT COACHING (${sc.length}) — format: bulan/tahun mingguX | trainer | target/actual | status`);
   sc.forEach(f=> lines.push(`${f.bln||'-'}/${f.tahun||'-'} W${f.week||'-'} | ${f.trainer||'-'} | ${f.target||0}/${f.actual||0} | ${f.status||'-'}`));
 
+  // Pencapaian sales (menu Pencapaian / GCI) per bulan: total, per BM, dan per sales.
+  const gci = (typeof gciData!=='undefined' && Array.isArray(gciData)) ? gciData : [];
+  if(gci.length){
+    const gciMonths = getGciMonths();
+    lines.push(`\nPENCAPAIAN SALES (GCI) (${gci.length} baris data, ${gciMonths.length} bulan) — angka per bulan; nominal dalam Rupiah. "prospek" = total konsumen, "booking" = konsumen yang sudah booking, "konversi" = booking/prospek.`);
+    gciMonths.forEach(mk=>{
+      const a = aggregateGciMonth(mk);
+      lines.push(`\n[${gciMonthLabel(mk)}] TOTAL: prospek ${a.total}, leads ${a.leads}, booking ${a.booking}, konversi ${a.conversion}%, nominal booking ${formatRupiah(a.nominalBooking)}, income booking ${formatRupiah(a.incomeBooking)}`);
+      Object.entries(a.byBm).sort((x,y)=>y[1].booking-x[1].booking).forEach(([bm,v])=>{
+        lines.push(`  BM ${bm}: prospek ${v.total}, booking ${v.booking}, nominal ${formatRupiah(v.nominalBooking)}`);
+      });
+      Object.entries(a.byMarketing).sort((x,y)=>y[1].booking-x[1].booking).forEach(([nm,v])=>{
+        lines.push(`  Sales ${nm} (BM ${v.bm}): prospek ${v.total}, leads ${v.leads}, booking ${v.booking}, nominal ${formatRupiah(v.nominalBooking)}`);
+      });
+    });
+  }
+
   const tmTasksList = (state.tasklistMarketing && state.tasklistMarketing.tasks) || [];
   lines.push(`\nTASKLIST MARKETING (${tmTasksList.length}) — format: nama employee | deadline | %task selesai | SPV`);
   tmTasksList.forEach(t=> lines.push(`${t.employeeName||'-'} | ${t.deadline||'-'} | ${t.pctTask||0}% | ${t.spv||'-'}`));
@@ -12533,7 +12968,7 @@ function toggleMinimizeAIChat(){
 function renderAIChatMessages(){
   const box = document.getElementById('ai-chat-messages');
   if(!aiChatHistory.length){
-    box.innerHTML = '<div class="text-[11px] text-slate-400 text-center py-6">👋 Halo! Aku AI Assistant SalesPro Academy.<br>Tanya soal materi sales, minta latihan closing, atau minta ringkasan performa peserta.</div>';
+    box.innerHTML = '<div class="text-[11px] text-slate-400 text-center py-6">👋 Halo! Aku AI Assistant SalesPro Academy.<br>Tanya soal materi sales, minta latihan closing, ringkasan performa peserta, atau pencapaian sales per bulan (mis. "pencapaian semua sales bulan Desember 2026").</div>';
     return;
   }
   box.innerHTML = aiChatHistory.map(m=>`
@@ -14212,6 +14647,46 @@ fbAuth.onAuthStateChanged(function(user){
     showLogin();
   }
 });
+</script>
+<script>
+/* A11Y: beri nama aksesibel pada tombol ikon (hanya ikon, tanpa teks) */
+(function(){
+  function run(){
+    document.querySelectorAll('button').forEach(function(b){
+      if(b.hasAttribute('aria-label') || b.hasAttribute('title')) return;
+      if((b.textContent || '').trim()) return;
+      var oc = b.getAttribute('onclick') || '';
+      var lbl = '';
+      if(/^close/i.test(oc)) lbl = 'Tutup dialog';
+      else if(/(ChangeMonth|ChangeWeek|prev|Prev|sebelum)/.test(oc)) lbl = 'Sebelumnya';
+      else if(/(ChangeMonth|ChangeWeek|next|Next|berikut)/.test(oc)) lbl = 'Berikutnya';
+      else if(b.querySelector('.fa-chevron-left')) lbl = 'Sebelumnya';
+      else if(b.querySelector('.fa-chevron-right')) lbl = 'Berikutnya';
+      else if(b.querySelector('.fa-xmark, .fa-x')) lbl = 'Tutup dialog';
+      if(lbl) b.setAttribute('aria-label', lbl);
+    });
+
+    // Kontrol form: ambil nama dari <label> terdekat atau opsi pertama
+    document.querySelectorAll('select, input:not([type=hidden]), textarea').forEach(function(el){
+      if(el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
+      if(el.id && document.querySelector('label[for="' + el.id + '"]')) return;
+      if(el.closest('label')) return;
+      var t = '';
+      var box = el.parentElement;
+      if(box && box.querySelectorAll('input, select, textarea').length === 1){
+        var lab = box.querySelector('label');
+        if(lab) t = (lab.textContent || '').trim();
+      }
+      if(!t){
+        var prev = el.previousElementSibling;
+        if(prev && prev.tagName === 'LABEL') t = (prev.textContent || '').trim();
+      }
+      if(!t && el.tagName === 'SELECT' && el.options[0]) t = (el.options[0].textContent || '').trim();
+      if(t) el.setAttribute('aria-label', t.replace(/\s+/g, ' ').slice(0, 60));
+    });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+})();
 </script>
 </body>
 </html>
