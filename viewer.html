@@ -771,7 +771,10 @@ body.present-mode .kpi-gauge-inner{ width:106px; height:106px; }
           <p class="text-sm font-bold">Laporan Genba</p>
           <p id="gb-sub" class="text-xs" style="color:var(--muted)">Memuat data…</p>
         </div>
-        <span class="badge badge-slate"><i class="fa-solid fa-camera mr-1"></i><span id="gb-photo-total">0</span> foto</span>
+        <div class="flex items-center gap-2">
+          <button type="button" class="badge badge-slate" style="cursor:pointer;border:0" onclick="gbOpenSheet()" title="Buka spreadsheet Genba di tab baru"><i class="fa-solid fa-table-list mr-1"></i>Spreadsheet</button>
+          <span class="badge badge-slate"><i class="fa-solid fa-camera mr-1"></i><span id="gb-photo-total">0</span> foto</span>
+        </div>
       </div>
       <div id="gb-list" class="mt-2" style="max-height:420px;overflow:auto"></div>
     </div>
@@ -3171,6 +3174,8 @@ const GB_SECTIONS = {
   G:'Kesiapan Lokasi / Unit Contoh', H:'Identifikasi Kelalaian & Waste'
 };
 function gbList(){ return Array.isArray(state.genba) ? state.genba : []; }
+const GENBA_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1RiyjtQARIAjOO6GTBhyUGqEc6pI049XUqOMOFI8Rb_4/edit?gid=504443061#gid=504443061';
+function gbOpenSheet(){ window.open(GENBA_SHEET_URL, '_blank'); }
 function gbActionBadge(s){
   const v = String(s||'Open');
   const cls = v==='Selesai' ? 'badge-green' : v==='Progress' ? 'badge-amber' : 'badge-slate';
