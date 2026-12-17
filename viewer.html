@@ -562,6 +562,34 @@ header .live-dot{ box-shadow:0 0 0 3px rgba(34,197,94,.18); }
 main{ padding-bottom:96px !important; }
 @media print{ main{ padding-bottom:0 !important; } }
 
+/* ---------- Notifikasi pembaruan data ---------- */
+.upd-bell{
+  position:relative; width:34px; height:34px; border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  background:#fff; border:1px solid var(--line); color:var(--muted);
+  transition:color .15s, border-color .15s;
+}
+.upd-bell:hover, .upd-bell.has-new{ color:var(--brand-600); border-color:var(--brand-600); }
+.upd-count{
+  position:absolute; top:-5px; right:-5px; min-width:16px; height:16px; padding:0 4px;
+  border-radius:999px; background:#dc2626; color:#fff; font-size:9px; font-weight:800;
+  display:flex; align-items:center; justify-content:center;
+}
+.upd-panel{
+  position:absolute; top:42px; right:0; z-index:60; width:308px; max-width:88vw;
+  background:#fff; border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 18px 40px -16px rgba(12,18,32,.3); padding:12px;
+}
+.upd-item{ display:flex; gap:8px; font-size:11px; }
+.upd-dot{ width:6px; height:6px; border-radius:50%; background:var(--brand-500); flex-shrink:0; margin-top:5px; }
+.upd-new-badge{
+  position:absolute; top:8px; right:8px; z-index:5; background:#dc2626; color:#fff;
+  font-size:8px; font-weight:800; letter-spacing:.04em; padding:2px 6px; border-radius:999px;
+  animation: updPop .25s ease-out;
+}
+@keyframes updPop{ from{ transform:scale(.6); opacity:0; } to{ transform:scale(1); opacity:1; } }
+@media (prefers-reduced-motion: reduce){ .upd-new-badge{ animation:none; } }
+
 /* ---------- Fokus keyboard (aksesibilitas) ---------- */
 :focus-visible{
   outline:2px solid var(--brand-600);
@@ -654,6 +682,18 @@ body.present-mode .kpi-gauge-inner{ width:106px; height:106px; }
         </div>
       </div>
       <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="upd-wrap" style="position:relative">
+          <button type="button" id="upd-bell" class="upd-bell hidden" onclick="updTogglePanel(event)" title="Pembaruan terbaru" aria-label="Pembaruan terbaru" aria-expanded="false">
+            <i class="fa-solid fa-bell"></i><span id="upd-count" class="upd-count hidden">0</span>
+          </button>
+          <div id="upd-panel" class="upd-panel hidden">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-[10px] font-bold uppercase tracking-wide" style="color:var(--muted)">Pembaruan Terbaru</p>
+              <button type="button" onclick="updClear()" class="text-[10px] font-semibold" style="color:var(--muted)">Bersihkan</button>
+            </div>
+            <div id="upd-list" class="space-y-2"></div>
+          </div>
+        </div>
         <button type="button" id="theme-toggle" class="theme-btn" onclick="toggleTheme()" title="Tema: Teal Korporat (klik untuk Blue Sea Emerald)" aria-label="Ganti tema tampilan">
           <i class="fa-solid fa-leaf i-teal"></i><i class="fa-solid fa-droplet i-ocean"></i><span>Tema</span>
         </button>
@@ -3249,6 +3289,135 @@ function gbvOpenPhoto(id, idx){
 function gbvClose(){ document.getElementById('gbv-modal').classList.add('hidden'); }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ rcvClose(); gbvClose(); } });
 
+/* ---------- Notifikasi pembaruan data ----------
+   Membandingkan "sidik jari" tiap bagian data setiap snapshot cloud datang,
+   lalu menampilkan popup berisi bagian mana yang berubah. */
+const UPD_GROUPS = [
+  ['participants','Peserta & Kelulusan'],
+  ['agenda','Agenda Kegiatan'],
+  ['feedbackTL','Tindak Lanjut Feedback'],
+  ['supportCoaching','Support Coaching'],
+  ['tasklistMarketing','Tasklist Marketing'],
+  ['salesAktif','Sales Aktif'],
+  ['recruitment','Kandidat Rekrutmen'],
+  ['genba','Laporan Genba'],
+  ['kpiWeekly','KPI Mingguan'],
+  ['trainingTargets','Target Training'],
+  ['kpiConfig','Pengaturan KPI']
+];
+const UPD_CARD = {
+  'Peserta & Kelulusan':'kpi-cards',
+  'Agenda Kegiatan':'daily-agenda-card',
+  'Sales Aktif':'sj-card',
+  'Kandidat Rekrutmen':'rc-card',
+  'Laporan Genba':'gb-card',
+  'Pencapaian Sales':'kcp-mind-card',
+  'Data SP3K':'sp3k-card',
+  'KPI Mingguan':'trend-chart'
+};
+const updLast = {};
+const updLog = [];
+let updUnseen = 0;
+function updHash(v){
+  let s = '';
+  try{ s = JSON.stringify(v) || ''; }catch(_){ s = ''; }
+  let h = 5381;
+  for(let i=0;i<s.length;i++) h = ((h*33) ^ s.charCodeAt(i)) >>> 0;
+  return h + ':' + s.length;
+}
+function updSummary(key){
+  try{
+    if(key==='participants') return (state.participants||[]).length+' peserta';
+    if(key==='agenda') return (state.agenda||[]).length+' kegiatan';
+    if(key==='feedbackTL') return (state.feedbackTL||[]).length+' item feedback';
+    if(key==='supportCoaching') return (state.supportCoaching||[]).length+' sesi coaching';
+    if(key==='tasklistMarketing') return (((state.tasklistMarketing||{}).tasks)||[]).length+' task';
+    if(key==='salesAktif') return (state.salesAktif||[]).length+' sales';
+    if(key==='recruitment') return (state.recruitment||[]).length+' kandidat';
+    if(key==='genba') return (state.genba||[]).length+' laporan genba';
+    if(key==='kpiWeekly') return 'data KPI mingguan';
+    if(key==='trainingTargets') return (state.trainingTargets||[]).length+' target';
+    if(key==='kpiConfig') return 'konfigurasi indikator';
+    if(key==='modules') return (typeof MODULES!=='undefined' ? MODULES.length : 0)+' modul';
+    if(key==='gciData') return (typeof gciData!=='undefined' ? gciData.length : 0)+' baris pencapaian';
+    if(key==='sp3kData') return (typeof sp3kData!=='undefined' ? sp3kData.length : 0)+' data SP3K';
+  }catch(_){}
+  return '';
+}
+function updCheck(key, label, value){
+  const h = updHash(value);
+  const prev = updLast[key];
+  updLast[key] = h;
+  if(prev === undefined || prev === h) return;
+  updPush(label, updSummary(key));
+}
+function updCheckAll(){
+  UPD_GROUPS.forEach(([k,label])=>updCheck(k, label, state[k]));
+  updCheck('modules','Modul Training', [state.customModules, state.moduleOverrides, state.lessonOverrides, state.customLessons, state.deletedModuleIds, state.deletedLessonIdx, state.moduleOrder]);
+  try{ updCheck('gciData','Pencapaian Sales', gciData); }catch(_){}
+  try{ updCheck('sp3kData','Data SP3K', sp3kData); }catch(_){}
+}
+function updPush(label, detail){
+  const at = new Date();
+  const last = updLog[0];
+  if(last && last.label === label && (at - last.at) < 10000){
+    last.at = at; last.detail = detail; last.n = (last.n||1)+1;
+  }else{
+    updLog.unshift({ label, detail, at, n:1 });
+  }
+  if(updLog.length > 20) updLog.pop();
+  updUnseen++;
+  updRender();
+  updFlashCard(label);
+}
+function updRender(){
+  const bell = document.getElementById('upd-bell');
+  const count = document.getElementById('upd-count');
+  const list = document.getElementById('upd-list');
+  if(!bell) return;
+  bell.classList.toggle('hidden', updLog.length === 0);
+  bell.classList.toggle('has-new', updUnseen > 0);
+  if(count){
+    count.textContent = updUnseen > 99 ? '99+' : String(updUnseen);
+    count.classList.toggle('hidden', updUnseen === 0);
+  }
+  if(list){
+    list.innerHTML = updLog.length ? updLog.map(u=>
+      '<div class="upd-item"><span class="upd-dot"></span><div class="min-w-0"><p class="font-bold" style="color:var(--ink)">'+escapeHtml(u.label)+'</p><p style="color:var(--muted)">'+escapeHtml(u.detail||'')+(u.n>1?' \u00b7 '+u.n+'\u00d7':'')+' \u00b7 '+u.at.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'</p></div></div>'
+    ).join('') : '<p class="text-[11px]" style="color:var(--muted)">Belum ada pembaruan.</p>';
+  }
+}
+function updTogglePanel(ev){
+  if(ev) ev.stopPropagation();
+  const panel = document.getElementById('upd-panel');
+  if(!panel) return;
+  const show = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !show);
+  const bell = document.getElementById('upd-bell');
+  if(bell) bell.setAttribute('aria-expanded', String(show));
+  if(show){ updUnseen = 0; updRender(); }
+}
+function updClear(){
+  updLog.length = 0; updUnseen = 0; updRender();
+  document.getElementById('upd-panel')?.classList.add('hidden');
+}
+function updFlashCard(label){
+  const id = UPD_CARD[label];
+  let card = id && document.getElementById(id);
+  if(card && card.tagName === 'CANVAS') card = card.closest('.card');
+  if(!card) return;
+  if(getComputedStyle(card).position === 'static') card.style.position = 'relative';
+  let b = card.querySelector('.upd-new-badge');
+  if(!b){ b = document.createElement('span'); b.className = 'upd-new-badge'; b.textContent = 'BARU'; card.appendChild(b); }
+  b.style.display = '';
+  clearTimeout(b._t);
+  b._t = setTimeout(()=>{ try{ b.remove(); }catch(_){} }, 90000);
+}
+document.addEventListener('click', function(ev){
+  const panel = document.getElementById('upd-panel');
+  if(panel && !panel.classList.contains('hidden') && !ev.target.closest('.upd-wrap')) panel.classList.add('hidden');
+});
+
 /* ---------- AI briefing suara: bacakan KPI tertinggi & terendah ----------
    Memakai Web Speech API bawaan browser (tanpa API key / biaya).
    Teks ringkasan dibangun ulang setiap kali filter berubah. */
@@ -3463,6 +3632,7 @@ function applyCloud(data){
 FB_DOC.onSnapshot(function(snap){
   if(!snap.exists){ setStatus('Belum ada data cloud'); return; }
   applyCloud(snap.data());
+  try{ updCheckAll(); }catch(e){ console.warn(e); }
   setStatus('Update · ' + new Date().toLocaleTimeString('id-ID'));
   renderAll();
 }, function(err){ setStatus('Error: '+(err.message||err)); });
@@ -3473,6 +3643,7 @@ FB_PARTICIPANTS.onSnapshot(function(snap){
     if(!x.id) x.id = d.id;
     return x;
   });
+  try{ updCheck('participants','Peserta & Kelulusan', state.participants); }catch(e){ console.warn(e); }
   setStatus('Peserta live · ' + new Date().toLocaleTimeString('id-ID'));
   renderAll();
 }, function(){});
