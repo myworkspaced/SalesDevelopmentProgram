@@ -39,6 +39,9 @@
   // Peserta disimpan terpisah, 1 dokumen per peserta, supaya dokumen utama
   // di atas gak pernah mentok limit 1MB Firestore walau peserta terus nambah.
   const FB_PARTICIPANTS = FB_DOC.collection('participants');
+  // File (CV / foto genba) 1 dokumen per file - dipakai kalau Firebase Storage
+  // belum aktif (project masih paket Spark / tanpa billing).
+  const FB_FILES = FB_DOC.collection('files');
 </script>
 <script>
   /* ===================== AI (CLAUDE) INTEGRATION ===================== */
@@ -1758,6 +1761,11 @@ header{ position:relative; }
             <button type="button" class="btn-ghost !py-1.5 !px-3 text-[11px]" onclick="genbaPickPhotos('after')"><i class="fa-solid fa-camera mr-1"></i>Foto After</button>
             <span id="genba-photo-status" class="text-[11px] text-slate-400"></span>
           </div>
+          <div class="flex items-center gap-2 mt-1.5">
+            <input id="genba-photo-link" type="url" class="field !mt-0 !py-1.5 !text-xs flex-1" placeholder="atau tempel link foto (https://...)">
+            <button type="button" class="btn-ghost !py-1.5 !px-3 text-[11px]" onclick="genbaAddPhotoLink()">Tambah</button>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1">Upload butuh Firebase Storage aktif; kalau belum, pakai link foto.</p>
           <div id="genba-photo-list" class="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2"></div>
 
           <div class="flex items-center justify-between mt-4">
@@ -2404,7 +2412,11 @@ header{ position:relative; }
               <button type="button" id="rc-cv-view-btn" class="hidden btn-ghost !py-1 !px-2 text-[11px]" onclick="rcCvOpen()" aria-label="Lihat CV"><i class="fa-solid fa-eye"></i></button>
               <button type="button" id="rc-cv-remove-btn" class="hidden btn-ghost !py-1 !px-2 !text-red-600" onclick="rcCvRemove()" aria-label="Hapus CV"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <p class="text-[10px] text-slate-400 mt-1">PDF, DOC/DOCX, JPG, atau PNG · maks 10 MB. File disimpan di cloud (Firebase Storage).</p>
+            <div class="flex items-center gap-2 mt-1.5">
+              <input id="rc-cv-link" type="url" class="field !mt-0 !py-1.5 !text-xs flex-1" placeholder="atau tempel link CV (https://...)">
+              <button type="button" class="btn-ghost !py-1.5 !px-3 text-[11px]" onclick="rcCvUseLink()">Pakai Link</button>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">PDF, DOC/DOCX, JPG, atau PNG · maks 10 MB. Upload butuh Firebase Storage aktif; kalau belum, pakai link.</p>
             <label class="text-[11px] font-bold text-slate-500 mt-3 block">Catatan</label>
             <textarea id="rc-f-catatan" rows="3" class="field"></textarea>
             <button class="btn-primary w-full mt-4" onclick="saveCandidate()">Simpan Kandidat</button>
@@ -6602,7 +6614,7 @@ function renderRecruitment(){
     ${['tanggal','nama','nohp','posisi','lokasi','sumber','pic'].map(k=>`<td class="py-2 pr-3">${escapeHtml(c[k])||'-'}</td>`).join('')}
     <td class="py-2 pr-3"><span class="badge ${c.tahap==='Diterima'?'badge-green':c.tahap==='Ditolak'?'badge-red':'badge-blue'}">${escapeHtml(c.tahap)}</span></td>
     <td class="py-2"><button class="btn-ghost !py-1 !px-2" onclick="openCandidate('${c.id}')" aria-label="Edit"><i class="fa-solid fa-pen"></i></button>
-    ${c.cv && c.cv.url ? `<button class="btn-ghost !py-1 !px-2" onclick="rcCvOpen('${c.id}')" aria-label="Lihat CV" title="Lihat CV: ${escapeHtml(c.cv.name||'CV')}"><i class="fa-solid fa-paperclip"></i></button>` : ''}
+    ${c.cv && (c.cv.url || c.cv.fileId) ? `<button class="btn-ghost !py-1 !px-2" onclick="rcCvOpen('${c.id}')" aria-label="Lihat CV" title="Lihat CV: ${escapeHtml(c.cv.name||'CV')}"><i class="fa-solid fa-paperclip"></i></button>` : ''}
     <button class="btn-ghost !py-1 !px-2 !text-red-600" onclick="deleteCandidate('${c.id}')" aria-label="Hapus"><i class="fa-solid fa-trash-can"></i></button></td></tr>`).join('');
   const empty = document.getElementById('rc-empty');
   empty.classList.toggle('hidden', rows.length>0);
@@ -6634,7 +6646,7 @@ function renderRcCv(){
     return;
   }
   if(upBtn) upBtn.disabled = false;
-  if(rcCvMeta && rcCvMeta.url){
+  if(rcCvMeta && (rcCvMeta.url || rcCvMeta.fileId)){
     nameEl.innerHTML = '<i class="fa-solid fa-file-lines mr-1" style="color:var(--brand-600)"></i>' + escapeHtml(rcCvMeta.name || 'CV');
     if(viewBtn) viewBtn.classList.remove('hidden');
     if(rmBtn) rmBtn.classList.remove('hidden');
@@ -6661,11 +6673,21 @@ async function rcCvPicked(ev){
     if(rcCvMeta && rcCvMeta.path && rcCvMeta.path !== path){
       try{ await fbStorage.ref(rcCvMeta.path).delete(); }catch(_){}
     }
+    if(rcCvMeta && rcCvMeta.fileId) await deleteFileDoc(rcCvMeta.fileId);
     rcCvMeta = { name:file.name, url, path, size:file.size, type:file.type || '' };
     toast('CV berhasil diupload');
   }catch(e){
-    console.error('Gagal upload CV:', e);
-    toast('Gagal upload CV: ' + (e.code || e.message || 'cek izin Firebase Storage'));
+    console.warn('[SalesPro] Storage belum aktif, CV disimpan ke Firestore:', e && (e.code || e.message));
+    try{
+      if(file.size > 660000) throw Object.assign(new Error('TOO_BIG'), { friendly: 'CV lebih dari \u00b1650 KB dan Firebase Storage belum aktif.' });
+      const meta = await saveFileDoc(file, file.name, 'cv', file.type);
+      if(rcCvMeta && rcCvMeta.path){ try{ await fbStorage.ref(rcCvMeta.path).delete(); }catch(_){} }
+      if(rcCvMeta && rcCvMeta.fileId) await deleteFileDoc(rcCvMeta.fileId);
+      rcCvMeta = meta;
+      toast('CV tersimpan (mode Firestore)');
+    }catch(e2){
+      toast('Gagal upload CV: ' + (e2.friendly || storageErrMsg(e)));
+    }
   }finally{
     rcCvBusy = false; renderRcCv();
   }
@@ -6673,15 +6695,105 @@ async function rcCvPicked(ev){
 function rcCvOpen(id){
   const c = id ? rcList().find(x=>x.id===id) : null;
   const cv = c ? c.cv : rcCvMeta;
-  if(!cv || !cv.url){ toast('CV belum diupload'); return; }
-  window.open(cv.url, '_blank');
+  if(!cv || (!cv.url && !cv.fileId)){ toast('CV belum diupload'); return; }
+  openFileRef(cv);
 }
 async function rcCvRemove(){
   if(!rcCvMeta) return;
   if(!await customConfirm('Hapus CV kandidat ini?')) return;
-  const path = rcCvMeta.path;
+  const path = rcCvMeta.path, fileId = rcCvMeta.fileId;
   rcCvMeta = null; renderRcCv();
   if(path){ try{ await fbStorage.ref(path).delete(); }catch(_){} }
+  if(fileId) await deleteFileDoc(fileId);
+}
+/* Pesan error upload Storage yang ramah */
+function storageErrMsg(e){
+  const raw = String((e && (e.serverResponse || e.message || e.code)) || e || '');
+  if((e && e.code === 'storage/unknown') || /404|not found|bucket/i.test(raw)){
+    return 'Firebase Storage belum aktif untuk project ini. Buka Firebase Console → Storage → Get Started, lalu atur Storage Rules.';
+  }
+  if(e && e.code === 'storage/unauthorized') return 'Akses Storage ditolak. Periksa Storage Rules (izinkan admin yang login).';
+  if(e && e.code === 'storage/canceled') return 'Upload dibatalkan.';
+  if(e && e.code === 'storage/retry-limit-exceeded') return 'Koneksi lambat / timeout. Coba lagi.';
+  return (e && (e.code || e.message)) || 'coba lagi';
+}
+/* ===== Simpan file tanpa Firebase Storage (project Spark) =====
+   1 file = 1 dokumen di subcollection `files` supaya tidak menabrak limit 1MB. */
+const fileDataCache = new Map();
+function blobToDataUrl(blob){
+  return new Promise((res, rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+}
+function dataUrlToBlobUrl(dataUrl, mime){
+  const bin = atob(String(dataUrl).split(',')[1] || '');
+  const arr = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([arr], { type: mime || 'application/octet-stream' }));
+}
+async function saveFileDoc(blob, name, kind, mime){
+  const dataUrl = await blobToDataUrl(blob);
+  if(dataUrl.length > 900000){
+    throw Object.assign(new Error('FILE_TOO_LARGE'), { friendly: 'File terlalu besar untuk disimpan tanpa Firebase Storage (maks \u00b1650 KB).' });
+  }
+  const ref = await FB_FILES.add({ name, kind, mime: mime||blob.type||'', size: blob.size||0, dataUrl, createdAt: new Date().toISOString() });
+  return { fileId: ref.id, name, mime: mime||blob.type||'', size: blob.size||0, url:'', path:'' };
+}
+async function loadFileDoc(fileId){
+  if(fileDataCache.has(fileId)) return fileDataCache.get(fileId);
+  const snap = await FB_FILES.doc(fileId).get();
+  const d = snap.exists ? snap.data() : null;
+  if(d) fileDataCache.set(fileId, d);
+  return d;
+}
+async function deleteFileDoc(fileId){
+  try{ await FB_FILES.doc(fileId).delete(); }catch(_){}
+  fileDataCache.delete(fileId);
+}
+function hydrateFileImages(root){
+  (root||document).querySelectorAll('img[data-fid]').forEach(img=>{
+    const fid = img.getAttribute('data-fid');
+    if(!fid || img.dataset.loaded) return;
+    img.dataset.loaded = '1';
+    loadFileDoc(fid).then(d=>{ if(d && d.dataUrl) img.src = d.dataUrl; }).catch(()=>{});
+  });
+}
+async function openFileRef(refObj){
+  if(!refObj) return;
+  try{
+    if(refObj.url){ window.open(refObj.url, '_blank'); return; }
+    if(!refObj.fileId){ toast('File tidak ditemukan'); return; }
+    const d = await loadFileDoc(refObj.fileId);
+    if(!d || !d.dataUrl){ toast('File tidak ditemukan'); return; }
+    const u = dataUrlToBlobUrl(d.dataUrl, d.mime);
+    window.open(u, '_blank');
+    setTimeout(()=>URL.revokeObjectURL(u), 120000);
+  }catch(e){
+    console.error('Gagal membuka file:', e);
+    toast('Gagal membuka file: ' + (e.message || e));
+  }
+}
+function rcCvUseLink(){
+  const inp = document.getElementById('rc-cv-link');
+  const url = inp ? inp.value.trim() : '';
+  if(!/^https?:\/\//i.test(url)){ toast('Link CV harus diawali http:// atau https://'); return; }
+  let name = 'CV (link)';
+  try{
+    const parts = url.split('/').filter(Boolean);
+    let last = decodeURIComponent((parts.pop() || '').split('?')[0]);
+    if(/^(view|edit|open|preview|download)$/i.test(last)) last = decodeURIComponent((parts.pop() || '').split('?')[0]);
+    if(last && !/^https?:$/i.test(last)) name = last.slice(0,60);
+  }catch(_){}
+  rcCvMeta = { name, url, path:'', size:0, type:'link' };
+  if(inp) inp.value = '';
+  renderRcCv();
+  toast('Link CV dilampirkan');
+}
+function genbaAddPhotoLink(){
+  const inp = document.getElementById('genba-photo-link');
+  const url = inp ? inp.value.trim() : '';
+  if(!/^https?:\/\//i.test(url)){ toast('Link foto harus diawali http:// atau https://'); return; }
+  genbaPhotos.push({ url, path:'', name:'Foto via link', label:genbaPhotoLabel });
+  if(inp) inp.value = '';
+  renderGenbaPhotos();
 }
 function saveCandidate(){
   const data = {};
@@ -6916,17 +7028,25 @@ async function genbaPhotosPicked(ev){
   const id = genbaEditId || ('tmp_'+Date.now());
   genbaPhotoBusy += files.length; renderGenbaPhotos();
   for(const file of files){
+    let blob = null;
     try{
       if(!/^image\//.test(file.type)) throw new Error('Bukan file gambar');
-      const blob = await compressImage(file, 1280, .82);
+      blob = await compressImage(file, 1100, .78);
       const path = 'genba/' + id + '/' + Date.now() + '_' + Math.random().toString(36).slice(2,6) + '.jpg';
       const ref = fbStorage.ref(path);
       await ref.put(blob, { contentType:'image/jpeg' });
       const url = await ref.getDownloadURL();
       genbaPhotos.push({ url, path, name:file.name, label:genbaPhotoLabel });
     }catch(e){
-      console.error('Gagal upload foto genba:', e);
-      toast('Gagal upload foto ' + file.name + ': ' + (e.code || e.message || e));
+      console.warn('[SalesPro] Storage belum aktif, foto disimpan ke Firestore:', e && (e.code || e.message));
+      try{
+        if(!blob) throw e;
+        const meta = await saveFileDoc(blob, file.name, 'genba', 'image/jpeg');
+        genbaPhotos.push({ ...meta, label:genbaPhotoLabel });
+        toast('Foto ' + file.name + ' tersimpan (mode Firestore)');
+      }catch(e2){
+        toast('Gagal upload foto ' + file.name + ': ' + ((e2 && e2.friendly) || storageErrMsg(e)));
+      }
     }finally{
       genbaPhotoBusy--; renderGenbaPhotos();
     }
@@ -6937,6 +7057,7 @@ async function genbaRemovePhoto(i){
   if(!p) return;
   genbaPhotos.splice(i,1); renderGenbaPhotos();
   if(p.path){ try{ await fbStorage.ref(p.path).delete(); }catch(_){} }
+  if(p.fileId) await deleteFileDoc(p.fileId);
 }
 function renderGenbaPhotos(){
   const box = document.getElementById('genba-photo-list');
@@ -6946,10 +7067,11 @@ function renderGenbaPhotos(){
     : (genbaPhotos.length ? genbaPhotos.length+' foto' : '');
   box.innerHTML = genbaPhotos.map((p,i)=>`
     <div class="relative rounded-lg overflow-hidden border" style="border-color:var(--line)">
-      <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.name||'Foto genba')}" class="w-full h-20 object-cover" loading="lazy">
+      <img src="${p.url?escapeHtml(p.url):''}" ${!p.url && p.fileId ? `data-fid="${escapeHtml(p.fileId)}"` : ''} alt="${escapeHtml(p.name||'Foto genba')}" class="w-full h-20 object-cover" style="background:#f1f5f9" loading="lazy">
       <span class="absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded" style="background:#fff;color:var(--brand-700)">${p.label==='after'?'After':'Before'}</span>
       <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-full text-white flex items-center justify-center" style="background:rgba(220,38,38,.9)" onclick="genbaRemovePhoto(${i})" aria-label="Hapus foto"><i class="fa-solid fa-xmark text-[10px]"></i></button>
     </div>`).join('');
+  hydrateFileImages(box);
 }
 /* --- Temuan utama --- */
 function genbaAddTemuan(){ genbaTemuan.push({ kategori:'A', temuan:'', dampak:'' }); renderGenbaTemuan(); }
@@ -7008,7 +7130,10 @@ function saveGenba(){
   toast('Laporan genba disimpan');
 }
 async function genbaDeletePhotos(g){
-  for(const p of (g.photos||[])){ if(p.path){ try{ await fbStorage.ref(p.path).delete(); }catch(_){} } }
+  for(const p of (g.photos||[])){
+    if(p.path){ try{ await fbStorage.ref(p.path).delete(); }catch(_){} }
+    if(p.fileId) await deleteFileDoc(p.fileId);
+  }
 }
 async function deleteGenbaFromModal(){
   const g = genbaList().find(x=>x.id===genbaEditId);

@@ -897,6 +897,7 @@ try { firebase.initializeApp(window.FIREBASE_CONFIG || firebaseConfig); } catch(
 const fbDb = firebase.firestore();
 const FB_DOC = fbDb.collection('salespro_academy').doc('workspace');
 const FB_PARTICIPANTS = FB_DOC.collection('participants');
+const FB_FILES = FB_DOC.collection('files');
 
 /* ===================================================================
    Logika di bawah ini disalin dari D.html (admin) supaya angka viewer
@@ -3079,13 +3080,48 @@ function rcvFmtDate(ymd){
   if(isNaN(d)) return String(ymd);
   return d.getDate() + ' ' + MONTH_NAMES_ID[d.getMonth()] + ' ' + d.getFullYear();
 }
+/* ---------- File dari Firestore (dipakai saat Firebase Storage belum aktif) ---------- */
+const fileDataCache = new Map();
+function dataUrlToBlobUrl(dataUrl, mime){
+  const bin = atob(String(dataUrl).split(',')[1] || '');
+  const arr = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([arr], { type: mime || 'application/octet-stream' }));
+}
+async function loadFileDoc(fileId){
+  if(fileDataCache.has(fileId)) return fileDataCache.get(fileId);
+  const snap = await FB_FILES.doc(fileId).get();
+  const d = snap.exists ? snap.data() : null;
+  if(d) fileDataCache.set(fileId, d);
+  return d;
+}
+function hydrateFileImages(root){
+  (root||document).querySelectorAll('img[data-fid]').forEach(img=>{
+    const fid = img.getAttribute('data-fid');
+    if(!fid || img.dataset.loaded) return;
+    img.dataset.loaded = '1';
+    loadFileDoc(fid).then(d=>{ if(d && d.dataUrl) img.src = d.dataUrl; }).catch(()=>{});
+  });
+}
+async function openFileRef(refObj){
+  if(!refObj) return;
+  try{
+    if(refObj.url){ window.open(refObj.url, '_blank'); return; }
+    if(!refObj.fileId) return;
+    const d = await loadFileDoc(refObj.fileId);
+    if(!d || !d.dataUrl) return;
+    const u = dataUrlToBlobUrl(d.dataUrl, d.mime);
+    window.open(u, '_blank');
+    setTimeout(()=>URL.revokeObjectURL(u), 120000);
+  }catch(e){ console.warn('Gagal membuka file:', e); }
+}
 function renderRecruitmentViewer(){
   const card = document.getElementById('rc-card');
   if(!card) return;
   const list = rcvList().slice().sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
   if(!list.length){ card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
-  const withCv = list.filter(c=>c.cv && c.cv.url).length;
+  const withCv = list.filter(c=>c.cv && (c.cv.url || c.cv.fileId)).length;
   document.getElementById('rc-sub').textContent = list.length+' kandidat \u00b7 '+withCv+' dengan CV \u00b7 klik kandidat untuk detail';
   document.getElementById('rc-stage-chips').innerHTML = RCV_STAGES.map(s=>{
     const n = list.filter(c=>c.tahap===s).length;
@@ -3093,7 +3129,7 @@ function renderRecruitmentViewer(){
   }).join('');
   document.getElementById('rc-list').innerHTML = list.map(c=>{
     const sub = [c.posisi,c.lokasi,rcvFmtDate(c.tanggal)].filter(Boolean).join(' \u00b7 ');
-    const cv = c.cv && c.cv.url ? '<i class="fa-solid fa-paperclip text-[10px] flex-shrink-0" style="color:var(--brand-600)" title="Ada CV"></i>' : '';
+    const cv = c.cv && (c.cv.url || c.cv.fileId) ? '<i class="fa-solid fa-paperclip text-[10px] flex-shrink-0" style="color:var(--brand-600)" title="Ada CV"></i>' : '';
     return '<button type="button" class="w-full text-left flex items-center gap-3 py-2.5 border-t" style="border-color:var(--line)" onclick="rcvOpen(\''+escapeHtml(String(c.id))+'\')">'
       + '<div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:var(--brand-50,#f0fdfa);color:var(--brand-600)"><i class="fa-solid fa-user text-xs"></i></div>'
       + '<div class="min-w-0 flex-1"><p class="text-xs font-bold truncate" style="color:var(--ink)">'+escapeHtml(c.nama||'Tanpa nama')+'</p>'
@@ -3113,7 +3149,7 @@ function rcvOpen(id){
     ['PIC Recruitment', c.pic], ['Tanggal melamar', rcvFmtDate(c.tanggal)],
     ['Tanggal diterima', rcvFmtDate(c.tglterima)], ['Catatan', c.catatan]
   ].filter(r=>r[1]);
-  const cvRow = c.cv && c.cv.url
+  const cvRow = c.cv && (c.cv.url || c.cv.fileId)
     ? '<div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background:rgba(15,23,42,.03)"><span class="text-xs truncate"><i class="fa-solid fa-file-lines mr-1.5" style="color:var(--brand-600)"></i>'+escapeHtml(c.cv.name||'CV')+'</span><button type="button" class="btn-voice" style="padding:5px 12px;font-size:11px" onclick="rcvOpenCv(\''+escapeHtml(String(c.id))+'\')"><i class="fa-solid fa-eye"></i> Lihat CV</button></div>'
     : '<p class="text-xs" style="color:var(--muted)"><i class="fa-solid fa-paperclip mr-1.5"></i>CV belum diupload</p>';
   document.getElementById('rcv-body').innerHTML = rows.map(r=>'<div class="flex justify-between gap-3 text-xs py-1.5 border-b" style="border-color:var(--line)"><span style="color:var(--muted)">'+escapeHtml(r[0])+'</span><b class="text-right" style="color:var(--ink)">'+escapeHtml(String(r[1]))+'</b></div>').join('')
@@ -3122,8 +3158,8 @@ function rcvOpen(id){
 }
 function rcvOpenCv(id){
   const c = rcvList().find(x=>String(x.id)===String(id));
-  if(!c || !c.cv || !c.cv.url) return;
-  window.open(c.cv.url, '_blank');
+  if(!c || !c.cv) return;
+  openFileRef(c.cv);
 }
 function rcvClose(){ document.getElementById('rcv-modal').classList.add('hidden'); }
 
@@ -3153,8 +3189,9 @@ function renderGenbaViewer(){
     const ph = (g.photos||[]).length;
     const tm = (g.temuan||[]).length;
     const ac = (g.actions||[]).filter(a=>a.status!=='Selesai').length;
-    const thumb = g.photos && g.photos[0] && g.photos[0].url
-      ? '<img src="'+escapeHtml(g.photos[0].url)+'" alt="" class="w-8 h-8 rounded-lg object-cover flex-shrink-0">'
+    const p0 = g.photos && g.photos[0];
+    const thumb = p0
+      ? '<img '+(p0.url ? 'src="'+escapeHtml(p0.url)+'"' : 'data-fid="'+escapeHtml(p0.fileId||'')+'"')+' alt="" class="w-8 h-8 rounded-lg object-cover flex-shrink-0" style="background:#f1f5f9">'
       : '<div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:var(--brand-50,#f0fdfa);color:var(--brand-600)"><i class="fa-solid fa-clipboard-list text-xs"></i></div>';
     return '<button type="button" class="w-full text-left flex items-center gap-3 py-2.5 border-t" style="border-color:var(--line)" onclick="gbvOpen(\''+escapeHtml(String(g.id))+'\')">'
       + thumb
@@ -3164,6 +3201,7 @@ function renderGenbaViewer(){
       + '<span class="badge badge-slate"><i class="fa-solid fa-camera mr-1"></i>'+ph+'</span>'
       + '<i class="fa-solid fa-chevron-right text-[9px] flex-shrink-0" style="color:var(--muted)"></i></button>';
   }).join('');
+  hydrateFileImages(document.getElementById('gb-list'));
 }
 function gbvOpen(id){
   const g = gbList().find(x=>String(x.id)===String(id));
@@ -3191,16 +3229,17 @@ function gbvOpen(id){
   const ph = g.photos || [];
   html += '<div class="pt-2"><p class="text-[10px] font-bold uppercase tracking-wide mb-1" style="color:var(--muted)">Foto Genba ('+ph.length+')</p>';
   html += ph.length
-    ? '<div class="grid grid-cols-3 sm:grid-cols-4 gap-2">'+ph.map((p,i)=>'<button type="button" class="relative rounded-lg overflow-hidden border" style="border-color:var(--line)" onclick="gbvOpenPhoto(\''+escapeHtml(String(g.id))+'\','+i+')" aria-label="Buka foto"><img src="'+escapeHtml(p.url)+'" alt="'+escapeHtml(p.name||'Foto genba')+'" class="w-full h-20 object-cover" loading="lazy"><span class="absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded" style="background:#fff;color:var(--brand-700)">'+(p.label==='after'?'After':'Before')+'</span></button>').join('')+'</div>'
+    ? '<div class="grid grid-cols-3 sm:grid-cols-4 gap-2">'+ph.map((p,i)=>'<button type="button" class="relative rounded-lg overflow-hidden border" style="border-color:var(--line)" onclick="gbvOpenPhoto(\''+escapeHtml(String(g.id))+'\','+i+')" aria-label="Buka foto"><img '+(p.url ? 'src="'+escapeHtml(p.url)+'"' : 'data-fid="'+escapeHtml(p.fileId||'')+'"')+' alt="'+escapeHtml(p.name||'Foto genba')+'" class="w-full h-20 object-cover" style="background:#f1f5f9" loading="lazy"><span class="absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded" style="background:#fff;color:var(--brand-700)">'+(p.label==='after'?'After':'Before')+'</span></button>').join('')+'</div>'
     : '<p class="text-[11px]" style="color:var(--muted)">Belum ada foto.</p>';
   html += '</div>';
   document.getElementById('gbv-body').innerHTML = html;
+  hydrateFileImages(document.getElementById('gbv-body'));
   document.getElementById('gbv-modal').classList.remove('hidden');
 }
 function gbvOpenPhoto(id, idx){
   const g = gbList().find(x=>String(x.id)===String(id));
   const p = g && g.photos && g.photos[idx];
-  if(p && p.url) window.open(p.url, '_blank');
+  if(p) openFileRef(p);
 }
 function gbvClose(){ document.getElementById('gbv-modal').classList.add('hidden'); }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ rcvClose(); gbvClose(); } });
