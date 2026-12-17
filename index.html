@@ -855,6 +855,9 @@ header{ position:relative; }
       <a href="#" onclick="switchTab('kcp');return false" id="nav-kcp" class="nav-item">
         <i class="icon fa-solid fa-building"></i><span>Pencapaian KCP</span>
       </a>
+      <a href="#" onclick="switchTab('genba');return false" id="nav-genba" class="nav-item">
+        <i class="icon fa-solid fa-clipboard-list"></i><span>Laporan Genba</span>
+      </a>
 
       <div class="eyebrow px-3 mt-4 mb-2">Konten Training</div>
       <a href="#" onclick="switchTab('modules');return false" id="nav-modules" class="nav-item">
@@ -1703,6 +1706,80 @@ header{ position:relative; }
           </div>
         </div>
         <div class="card p-5" id="sp3k-panel"></div>
+      </div>
+
+      <!-- ===== LAPORAN GENBA ===== -->
+      <div id="tab-genba" class="tab-hidden space-y-6">
+        <div class="card p-5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="min-w-0">
+              <p class="text-sm font-bold">Laporan Genba</p>
+              <p class="text-xs text-slate-400">Audit kunjungan lapangan ke cabang / marketing gallery, lengkap dengan foto Before–After dan action plan.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button class="btn-ghost" onclick="openGenbaSheet()"><i class="fa-brands fa-google-drive mr-1"></i>Buka Spreadsheet</button>
+              <button class="btn-primary" onclick="openGenba()"><i class="fa-solid fa-plus mr-1"></i>Tambah Laporan</button>
+            </div>
+          </div>
+          <div id="genba-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4"></div>
+        </div>
+        <div class="card p-5">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs whitespace-nowrap">
+              <thead><tr class="text-left text-slate-400 border-b" style="border-color:var(--line)">
+                <th class="py-2 pr-3">Tanggal</th><th class="py-2 pr-3">Lokasi</th><th class="py-2 pr-3">PIC</th><th class="py-2 pr-3">Sales</th><th class="py-2 pr-3">Skor</th><th class="py-2 pr-3">Foto</th><th class="py-2 pr-3">Temuan</th><th class="py-2 pr-3">Action</th><th class="py-2">Aksi</th>
+              </tr></thead>
+              <tbody id="genba-body"></tbody>
+            </table>
+          </div>
+          <p id="genba-empty" class="hidden text-sm text-center text-slate-400 py-8"></p>
+        </div>
+      </div>
+
+      <div id="genba-modal" class="modal-overlay hidden">
+        <div class="card p-6 w-full max-w-2xl max-h-[88vh] overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <p id="genba-title" class="text-sm font-extrabold">Tambah Laporan Genba</p>
+            <button onclick="closeGenba()" class="text-slate-400 hover:text-slate-700" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="text-[11px] font-bold text-slate-500">Tanggal genba</label><input id="genba-f-tanggal" type="date" class="field"></div>
+            <div><label class="text-[11px] font-bold text-slate-500">Lokasi genba</label><input id="genba-f-lokasi" type="text" class="field" placeholder="mis. Pamengkang"></div>
+            <div><label class="text-[11px] font-bold text-slate-500">PIC genba</label><input id="genba-f-pic" type="text" class="field"></div>
+            <div><label class="text-[11px] font-bold text-slate-500">Nama SPV</label><input id="genba-f-spv" type="text" class="field"></div>
+            <div><label class="text-[11px] font-bold text-slate-500">Nama sales</label><input id="genba-f-sales" type="text" class="field" placeholder="pisahkan dengan koma"></div>
+            <div><label class="text-[11px] font-bold text-slate-500">Skor kesesuaian (%)</label><input id="genba-f-score" type="number" min="0" max="100" step="0.01" class="field" placeholder="mis. 94.87"></div>
+          </div>
+
+          <label class="text-[11px] font-bold text-slate-500 mt-4 block">Foto Genba</label>
+          <input id="genba-photo-input" type="file" accept="image/*" multiple class="hidden" onchange="genbaPhotosPicked(event)">
+          <div class="flex items-center gap-2 flex-wrap mt-1">
+            <button type="button" class="btn-ghost !py-1.5 !px-3 text-[11px]" onclick="genbaPickPhotos('before')"><i class="fa-solid fa-camera mr-1"></i>Foto Before</button>
+            <button type="button" class="btn-ghost !py-1.5 !px-3 text-[11px]" onclick="genbaPickPhotos('after')"><i class="fa-solid fa-camera mr-1"></i>Foto After</button>
+            <span id="genba-photo-status" class="text-[11px] text-slate-400"></span>
+          </div>
+          <div id="genba-photo-list" class="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2"></div>
+
+          <div class="flex items-center justify-between mt-4">
+            <label class="text-[11px] font-bold text-slate-500">Temuan Utama</label>
+            <button type="button" class="btn-ghost !py-1 !px-2 text-[11px]" onclick="genbaAddTemuan()" aria-label="Tambah temuan"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <div id="genba-temuan-list" class="space-y-2 mt-1"></div>
+
+          <div class="flex items-center justify-between mt-4">
+            <label class="text-[11px] font-bold text-slate-500">Action Plan</label>
+            <button type="button" class="btn-ghost !py-1 !px-2 text-[11px]" onclick="genbaAddAction()" aria-label="Tambah action"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <div id="genba-action-list" class="space-y-2 mt-1"></div>
+
+          <label class="text-[11px] font-bold text-slate-500 mt-4 block">Catatan tambahan</label>
+          <textarea id="genba-f-catatan" rows="3" class="field"></textarea>
+
+          <div class="flex items-center gap-2 mt-5">
+            <button id="genba-delete-btn" class="hidden btn-ghost !text-red-600" onclick="deleteGenbaFromModal()"><i class="fa-solid fa-trash-can mr-1"></i>Hapus</button>
+            <button class="btn-primary flex-1" onclick="saveGenba()"><i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Laporan</button>
+          </div>
+        </div>
       </div>
 
       <!-- ===== SALES AKTIF ===== -->
@@ -4487,6 +4564,7 @@ function defaultState(){
     aiInsightCache:{ dashboard:null, peserta:{} },
     feedbackTL:[],
     supportCoaching:[],
+    genba:[],
     tasklistMarketing:{ tasks:[] },
     salesAktif:[],
     bmTargets:{},
@@ -4522,6 +4600,7 @@ function normalizeState(parsed){
   if(!parsed.aiInsightCache.peserta || typeof parsed.aiInsightCache.peserta!=='object') parsed.aiInsightCache.peserta = {};
   if(!Array.isArray(parsed.feedbackTL)) parsed.feedbackTL = [];
   if(!Array.isArray(parsed.supportCoaching)) parsed.supportCoaching = [];
+  if(!Array.isArray(parsed.genba)) parsed.genba = [];
   if(!parsed.tasklistMarketing || typeof parsed.tasklistMarketing!=='object' || Array.isArray(parsed.tasklistMarketing)) parsed.tasklistMarketing = { tasks:[] };
   if(!Array.isArray(parsed.tasklistMarketing.tasks)) parsed.tasklistMarketing.tasks = [];
   if(!Array.isArray(parsed.salesAktif)) parsed.salesAktif = [];
@@ -6739,6 +6818,216 @@ function importCandidatesFile(ev){
   reader.readAsArrayBuffer(file);
 }
 
+/* ===================== LAPORAN GENBA ===================== */
+const GENBA_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1RiyjtQARIAjOO6GTBhyUGqEc6pI049XUqOMOFI8Rb_4/edit?gid=504443061#gid=504443061';
+const GENBA_SECTIONS = [
+  ['A','Paham Tugas & Tanggung Jawab Sales'],
+  ['B','Aktivitas Harian Sales (Process Discipline)'],
+  ['C','Penguasaan Produk & Kemampuan Presentasi'],
+  ['D','Kualitas Follow Up & Komunikasi'],
+  ['E','Alat Kerja & Kesiapan Marketing Tools'],
+  ['F','Area Kerja & Marketing Gallery'],
+  ['G','Kesiapan Lokasi / Unit Contoh'],
+  ['H','Identifikasi Kelalaian & Waste']
+];
+let genbaEditId = null;
+let genbaPhotos = [];
+let genbaTemuan = [];
+let genbaActions = [];
+let genbaPhotoLabel = 'before';
+let genbaPhotoBusy = 0;
+function genbaList(){ if(!Array.isArray(state.genba)) state.genba = []; return state.genba; }
+function openGenbaSheet(){ window.open(GENBA_SHEET_URL, '_blank'); }
+function renderGenba(){
+  const list = genbaList().slice().sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
+  const thisMonth = toYMD(new Date()).slice(0,7);
+  const scores = list.map(g=>Number(g.score)).filter(n=>!isNaN(n) && n > 0);
+  const avg = scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length*100)/100 : null;
+  const openActs = list.reduce((t,g)=>t + (Array.isArray(g.actions) ? g.actions.filter(x=>x.status!=='Selesai').length : 0), 0);
+  document.getElementById('genba-stats').innerHTML = [
+    ['Total laporan', list.length],
+    ['Bulan ini', list.filter(g=>String(g.tanggal||'').startsWith(thisMonth)).length],
+    ['Rata-rata skor', avg==null?'-':avg+'%'],
+    ['Action terbuka', openActs]
+  ].map(x=>`<div class="kpi !p-3 text-center"><p class="text-[10px] font-bold text-slate-400 uppercase">${x[0]}</p><p class="text-xl font-extrabold">${x[1]}</p></div>`).join('');
+  document.getElementById('genba-body').innerHTML = list.map(g=>{
+    const photos = Array.isArray(g.photos) ? g.photos.length : 0;
+    const openA = Array.isArray(g.actions) ? g.actions.filter(a=>a.status!=='Selesai').length : 0;
+    return `<tr class="border-b" style="border-color:var(--line)">
+      <td class="py-2 pr-3">${escapeHtml(g.tanggal||'-')}</td>
+      <td class="py-2 pr-3 font-semibold">${escapeHtml(g.lokasi||'-')}</td>
+      <td class="py-2 pr-3">${escapeHtml(g.pic||'-')}</td>
+      <td class="py-2 pr-3">${escapeHtml(g.sales||'-')}</td>
+      <td class="py-2 pr-3">${g.score==null||g.score===''?'-':escapeHtml(String(g.score))+'%'}</td>
+      <td class="py-2 pr-3">${photos ? `<span class="badge badge-slate"><i class="fa-solid fa-camera mr-1"></i>${photos}</span>` : '-'}</td>
+      <td class="py-2 pr-3">${Array.isArray(g.temuan)?g.temuan.length:0}</td>
+      <td class="py-2 pr-3">${Array.isArray(g.actions)?(openA+' terbuka'):'-'}</td>
+      <td class="py-2"><button class="btn-ghost !py-1 !px-2" onclick="openGenba('${g.id}')" aria-label="Edit"><i class="fa-solid fa-pen"></i></button>
+      <button class="btn-ghost !py-1 !px-2 !text-red-600" onclick="deleteGenbaItem('${g.id}')" aria-label="Hapus"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
+  }).join('');
+  const empty = document.getElementById('genba-empty');
+  empty.classList.toggle('hidden', list.length>0);
+  empty.innerText = 'Belum ada laporan genba. Klik "Tambah Laporan" untuk mulai.';
+}
+function openGenba(id){
+  const g = id ? genbaList().find(x=>x.id===id) : null;
+  genbaEditId = g ? g.id : null;
+  document.getElementById('genba-title').innerText = g ? 'Edit Laporan Genba' : 'Tambah Laporan Genba';
+  document.getElementById('genba-f-tanggal').value = (g && g.tanggal) || toYMD(new Date());
+  ['lokasi','pic','spv','sales','score'].forEach(k=>{
+    document.getElementById('genba-f-'+k).value = g && g[k] != null ? g[k] : '';
+  });
+  document.getElementById('genba-f-catatan').value = (g && g.catatan) || '';
+  genbaPhotos = g && Array.isArray(g.photos) ? g.photos.map(p=>({...p})) : [];
+  genbaTemuan = g && Array.isArray(g.temuan) ? g.temuan.map(t=>({...t})) : [];
+  genbaActions = g && Array.isArray(g.actions) ? g.actions.map(a=>({...a})) : [];
+  document.getElementById('genba-delete-btn').classList.toggle('hidden', !g);
+  renderGenbaPhotos(); renderGenbaTemuan(); renderGenbaActions();
+  document.getElementById('genba-modal').classList.remove('hidden');
+}
+function closeGenba(){ document.getElementById('genba-modal').classList.add('hidden'); }
+/* --- Foto genba: dikompres dulu lalu diupload ke Firebase Storage --- */
+function genbaPickPhotos(label){
+  genbaPhotoLabel = label || 'before';
+  document.getElementById('genba-photo-input').click();
+}
+function compressImage(file, maxDim, quality){
+  return new Promise(resolve=>{
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = ()=>{
+      try{
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.round(img.width*scale), h = Math.round(img.height*scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        canvas.toBlob(blob=>{ URL.revokeObjectURL(url); resolve(blob || file); }, 'image/jpeg', quality);
+      }catch(e){ URL.revokeObjectURL(url); resolve(file); }
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+async function genbaPhotosPicked(ev){
+  const files = [...(ev.target.files||[])];
+  ev.target.value = '';
+  if(!files.length) return;
+  const id = genbaEditId || ('tmp_'+Date.now());
+  genbaPhotoBusy += files.length; renderGenbaPhotos();
+  for(const file of files){
+    try{
+      if(!/^image\//.test(file.type)) throw new Error('Bukan file gambar');
+      const blob = await compressImage(file, 1280, .82);
+      const path = 'genba/' + id + '/' + Date.now() + '_' + Math.random().toString(36).slice(2,6) + '.jpg';
+      const ref = fbStorage.ref(path);
+      await ref.put(blob, { contentType:'image/jpeg' });
+      const url = await ref.getDownloadURL();
+      genbaPhotos.push({ url, path, name:file.name, label:genbaPhotoLabel });
+    }catch(e){
+      console.error('Gagal upload foto genba:', e);
+      toast('Gagal upload foto ' + file.name + ': ' + (e.code || e.message || e));
+    }finally{
+      genbaPhotoBusy--; renderGenbaPhotos();
+    }
+  }
+}
+async function genbaRemovePhoto(i){
+  const p = genbaPhotos[i];
+  if(!p) return;
+  genbaPhotos.splice(i,1); renderGenbaPhotos();
+  if(p.path){ try{ await fbStorage.ref(p.path).delete(); }catch(_){} }
+}
+function renderGenbaPhotos(){
+  const box = document.getElementById('genba-photo-list');
+  if(!box) return;
+  document.getElementById('genba-photo-status').innerHTML = genbaPhotoBusy
+    ? '<i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Mengupload '+genbaPhotoBusy+' foto...'
+    : (genbaPhotos.length ? genbaPhotos.length+' foto' : '');
+  box.innerHTML = genbaPhotos.map((p,i)=>`
+    <div class="relative rounded-lg overflow-hidden border" style="border-color:var(--line)">
+      <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.name||'Foto genba')}" class="w-full h-20 object-cover" loading="lazy">
+      <span class="absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded" style="background:#fff;color:var(--brand-700)">${p.label==='after'?'After':'Before'}</span>
+      <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-full text-white flex items-center justify-center" style="background:rgba(220,38,38,.9)" onclick="genbaRemovePhoto(${i})" aria-label="Hapus foto"><i class="fa-solid fa-xmark text-[10px]"></i></button>
+    </div>`).join('');
+}
+/* --- Temuan utama --- */
+function genbaAddTemuan(){ genbaTemuan.push({ kategori:'A', temuan:'', dampak:'' }); renderGenbaTemuan(); }
+function genbaRemoveTemuan(i){ genbaTemuan.splice(i,1); renderGenbaTemuan(); }
+function renderGenbaTemuan(){
+  const box = document.getElementById('genba-temuan-list');
+  box.innerHTML = genbaTemuan.length ? genbaTemuan.map((t,i)=>`
+    <div class="rounded-xl border p-2.5 space-y-2" style="border-color:var(--line)">
+      <div class="flex items-center gap-2">
+        <select class="field !mt-0 !py-1 !text-[11px]" onchange="genbaTemuan[${i}].kategori=this.value">${GENBA_SECTIONS.map(s=>`<option value="${s[0]}" ${t.kategori===s[0]?'selected':''}>${s[0]}. ${escapeHtml(s[1])}</option>`).join('')}</select>
+        <button type="button" class="btn-ghost !py-1 !px-2 !text-red-600" onclick="genbaRemoveTemuan(${i})" aria-label="Hapus temuan"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input class="field !mt-0 !py-1.5 !text-xs" placeholder="Temuan / catatan" value="${escapeHtml(t.temuan||'')}" oninput="genbaTemuan[${i}].temuan=this.value">
+      <input class="field !mt-0 !py-1.5 !text-xs" placeholder="Dampak (opsional)" value="${escapeHtml(t.dampak||'')}" oninput="genbaTemuan[${i}].dampak=this.value">
+    </div>`).join('') : '<p class="text-[11px] text-slate-400">Belum ada temuan.</p>';
+}
+/* --- Action plan --- */
+function genbaAddAction(){ genbaActions.push({ tindakan:'', pic:'', deadline:'', status:'Open' }); renderGenbaActions(); }
+function genbaRemoveAction(i){ genbaActions.splice(i,1); renderGenbaActions(); }
+function renderGenbaActions(){
+  const box = document.getElementById('genba-action-list');
+  box.innerHTML = genbaActions.length ? genbaActions.map((a,i)=>`
+    <div class="rounded-xl border p-2.5 space-y-2" style="border-color:var(--line)">
+      <div class="flex items-center gap-2">
+        <input class="field !mt-0 !py-1.5 !text-xs flex-1" placeholder="Tindakan" value="${escapeHtml(a.tindakan||'')}" oninput="genbaActions[${i}].tindakan=this.value">
+        <button type="button" class="btn-ghost !py-1 !px-2 !text-red-600" onclick="genbaRemoveAction(${i})" aria-label="Hapus tindakan"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <input class="field !mt-0 !py-1.5 !text-xs" placeholder="PIC" value="${escapeHtml(a.pic||'')}" oninput="genbaActions[${i}].pic=this.value">
+        <input type="date" class="field !mt-0 !py-1.5 !text-xs" value="${escapeHtml(a.deadline||'')}" oninput="genbaActions[${i}].deadline=this.value">
+        <select class="field !mt-0 !py-1.5 !text-xs" onchange="genbaActions[${i}].status=this.value">${['Open','Progress','Selesai'].map(s=>`<option ${a.status===s?'selected':''}>${s}</option>`).join('')}</select>
+      </div>
+    </div>`).join('') : '<p class="text-[11px] text-slate-400">Belum ada action plan.</p>';
+}
+/* --- Simpan / hapus --- */
+function saveGenba(){
+  const lokasi = document.getElementById('genba-f-lokasi').value.trim();
+  if(!lokasi){ toast('Lokasi genba wajib diisi'); return; }
+  const scoreRaw = document.getElementById('genba-f-score').value;
+  const data = {
+    tanggal: document.getElementById('genba-f-tanggal').value || toYMD(new Date()),
+    lokasi,
+    pic: document.getElementById('genba-f-pic').value.trim(),
+    spv: document.getElementById('genba-f-spv').value.trim(),
+    sales: document.getElementById('genba-f-sales').value.trim(),
+    score: scoreRaw === '' ? null : Number(scoreRaw),
+    catatan: document.getElementById('genba-f-catatan').value.trim(),
+    photos: genbaPhotos,
+    temuan: genbaTemuan.filter(t=>(t.temuan||'').trim()),
+    actions: genbaActions.filter(a=>(a.tindakan||'').trim())
+  };
+  const old = genbaList().find(x=>x.id===genbaEditId);
+  if(old) Object.assign(old, data);
+  else genbaList().push({ id:'gb_'+Date.now(), createdAt:new Date().toISOString(), ...data });
+  saveState(); closeGenba(); renderGenba();
+  toast('Laporan genba disimpan');
+}
+async function genbaDeletePhotos(g){
+  for(const p of (g.photos||[])){ if(p.path){ try{ await fbStorage.ref(p.path).delete(); }catch(_){} } }
+}
+async function deleteGenbaFromModal(){
+  const g = genbaList().find(x=>x.id===genbaEditId);
+  if(!g) return;
+  if(!await customConfirm('Hapus laporan genba ini?')) return;
+  await genbaDeletePhotos(g);
+  state.genba = genbaList().filter(x=>x.id!==g.id);
+  saveState(); closeGenba(); renderGenba();
+  toast('Laporan genba dihapus');
+}
+async function deleteGenbaItem(id){
+  const g = genbaList().find(x=>x.id===id);
+  if(!g || !await customConfirm('Hapus laporan genba ini?')) return;
+  await genbaDeletePhotos(g);
+  state.genba = genbaList().filter(x=>x.id!==id);
+  saveState(); renderGenba();
+  toast('Laporan genba dihapus');
+}
+
 /* ===================== RENDER: NAV / TABS ===================== */
 function switchTab(tab){
   closeSidebarOnNavigate();
@@ -6761,6 +7050,7 @@ function switchTab(tab){
     resumekpi:['Indikator','Resume'],
     pencapaian:['Kinerja Sales','Pencapaian Bulanan'],
     kcp:['Kinerja Sales','Pencapaian KCP'],
+    genba:['Kinerja Sales','Laporan Genba'],
     closingskill:['Indikator','Peningkatan Skill Closing'],
     modules:['Konten Training','Modul Training'], quiz:['Penilaian','Kuis & Penilaian'],
     feedbacktl:['Indikator','Tindak Lanjut Feedback'],
@@ -6787,6 +7077,7 @@ function switchTab(tab){
   }
   if(tab==='pencapaian') renderPencapaian();
   if(tab==='kcp') renderPencapaianKcp();
+  if(tab==='genba') renderGenba();
   if(tab==='closingskill') renderClosingSkill();
   if(tab==='modules') renderModules();
   if(tab==='quiz') renderQuizPicker();
@@ -13146,6 +13437,17 @@ function buildFullAppContext(){
       Object.entries(a.byMarketing).sort((x,y)=>y[1].booking-x[1].booking).forEach(([nm,v])=>{
         lines.push(`  Sales ${nm} (BM ${v.bm}): prospek ${v.total}, leads ${v.leads}, booking ${v.booking}, nominal ${formatRupiah(v.nominalBooking)}`);
       });
+    });
+  }
+
+  // Laporan Genba (audit lapangan) - ringkas per laporan.
+  const genbaData = Array.isArray(state.genba) ? state.genba : [];
+  if(genbaData.length){
+    lines.push(`\nLAPORAN GENBA (${genbaData.length}) — format: tanggal | lokasi | PIC | skor | temuan utama | action terbuka`);
+    genbaData.slice().sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||''))).forEach(g=>{
+      const tem = (g.temuan||[]).map(t=>t.temuan).filter(Boolean).slice(0,3).join('; ');
+      const openA = (g.actions||[]).filter(a=>a.status!=='Selesai').length;
+      lines.push(`${g.tanggal||'-'} | ${g.lokasi||'-'} | ${g.pic||'-'} | ${g.score==null?'-':g.score+'%'} | ${tem||'-'} | ${openA} action`);
     });
   }
 

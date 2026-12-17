@@ -765,6 +765,17 @@ body.present-mode .kpi-gauge-inner{ width:106px; height:106px; }
       <div id="rc-list" class="mt-2" style="max-height:420px;overflow:auto"></div>
     </div>
 
+    <div class="card p-5 hidden" id="gb-card">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+        <div>
+          <p class="text-sm font-bold">Laporan Genba</p>
+          <p id="gb-sub" class="text-xs" style="color:var(--muted)">Memuat data…</p>
+        </div>
+        <span class="badge badge-slate"><i class="fa-solid fa-camera mr-1"></i><span id="gb-photo-total">0</span> foto</span>
+      </div>
+      <div id="gb-list" class="mt-2" style="max-height:420px;overflow:auto"></div>
+    </div>
+
     <div class="card p-5 hidden" id="sj-card" style="contain:inline-size">
       <p class="text-sm font-bold">Sales Aktif</p>
       <p id="sj-sub" class="text-xs mb-3" style="color:var(--muted)"></p>
@@ -857,6 +868,17 @@ body.present-mode .kpi-gauge-inner{ width:106px; height:106px; }
       </div>
       <p id="rcv-subtitle" class="text-xs text-slate-500 mb-4"></p>
       <div id="rcv-body" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <div id="gbv-modal" class="hidden fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="card p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-1">
+        <p id="gbv-title" class="text-sm font-extrabold text-slate-900">Detail Laporan Genba</p>
+        <button onclick="gbvClose()" aria-label="Tutup dialog" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p id="gbv-subtitle" class="text-xs text-slate-500 mb-4"></p>
+      <div id="gbv-body" class="space-y-2"></div>
     </div>
   </div>
 
@@ -3104,7 +3126,84 @@ function rcvOpenCv(id){
   window.open(c.cv.url, '_blank');
 }
 function rcvClose(){ document.getElementById('rcv-modal').classList.add('hidden'); }
-document.addEventListener('keydown', e=>{ if(e.key==='Escape') rcvClose(); });
+
+/* ---------- Laporan Genba (read-only, data dari admin) ---------- */
+const GB_SECTIONS = {
+  A:'Paham Tugas & Tanggung Jawab Sales', B:'Aktivitas Harian Sales (Process Discipline)',
+  C:'Penguasaan Produk & Kemampuan Presentasi', D:'Kualitas Follow Up & Komunikasi',
+  E:'Alat Kerja & Kesiapan Marketing Tools', F:'Area Kerja & Marketing Gallery',
+  G:'Kesiapan Lokasi / Unit Contoh', H:'Identifikasi Kelalaian & Waste'
+};
+function gbList(){ return Array.isArray(state.genba) ? state.genba : []; }
+function gbActionBadge(s){
+  const v = String(s||'Open');
+  const cls = v==='Selesai' ? 'badge-green' : v==='Progress' ? 'badge-amber' : 'badge-slate';
+  return '<span class="badge '+cls+'">'+escapeHtml(v)+'</span>';
+}
+function renderGenbaViewer(){
+  const card = document.getElementById('gb-card');
+  if(!card) return;
+  const list = gbList().slice().sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
+  if(!list.length){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const photoTotal = list.reduce((t,g)=>t+((g.photos||[]).length), 0);
+  document.getElementById('gb-photo-total').textContent = photoTotal;
+  document.getElementById('gb-sub').textContent = list.length+' laporan \u00b7 '+photoTotal+' foto \u00b7 klik laporan untuk detail';
+  document.getElementById('gb-list').innerHTML = list.map(g=>{
+    const ph = (g.photos||[]).length;
+    const tm = (g.temuan||[]).length;
+    const ac = (g.actions||[]).filter(a=>a.status!=='Selesai').length;
+    const thumb = g.photos && g.photos[0] && g.photos[0].url
+      ? '<img src="'+escapeHtml(g.photos[0].url)+'" alt="" class="w-8 h-8 rounded-lg object-cover flex-shrink-0">'
+      : '<div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:var(--brand-50,#f0fdfa);color:var(--brand-600)"><i class="fa-solid fa-clipboard-list text-xs"></i></div>';
+    return '<button type="button" class="w-full text-left flex items-center gap-3 py-2.5 border-t" style="border-color:var(--line)" onclick="gbvOpen(\''+escapeHtml(String(g.id))+'\')">'
+      + thumb
+      + '<div class="min-w-0 flex-1"><p class="text-xs font-bold truncate" style="color:var(--ink)">'+escapeHtml(g.lokasi||'Genba')+' <span class="font-normal" style="color:var(--muted)">&middot; '+escapeHtml(rcvFmtDate(g.tanggal)||'')+'</span></p>'
+      + '<p class="text-[10px] truncate" style="color:var(--muted)">'+escapeHtml(g.pic||'-')+' &middot; '+tm+' temuan &middot; '+ac+' action terbuka</p></div>'
+      + (g.score!=null && g.score!=='' ? '<span class="badge badge-slate">'+escapeHtml(String(g.score))+'%</span>' : '')
+      + '<span class="badge badge-slate"><i class="fa-solid fa-camera mr-1"></i>'+ph+'</span>'
+      + '<i class="fa-solid fa-chevron-right text-[9px] flex-shrink-0" style="color:var(--muted)"></i></button>';
+  }).join('');
+}
+function gbvOpen(id){
+  const g = gbList().find(x=>String(x.id)===String(id));
+  if(!g) return;
+  document.getElementById('gbv-title').textContent = 'Genba \u00b7 ' + (g.lokasi||'-');
+  document.getElementById('gbv-subtitle').innerHTML =
+    (rcvFmtDate(g.tanggal) ? escapeHtml(rcvFmtDate(g.tanggal)) + ' &middot; ' : '')
+    + (g.score!=null && g.score!=='' ? 'Skor <b>'+escapeHtml(String(g.score))+'%</b>' : '')
+    + (g.pic ? ' &middot; PIC '+escapeHtml(g.pic) : '');
+  const rows = [['SPV', g.spv], ['Sales', g.sales], ['Catatan', g.catatan]].filter(r=>r[1]);
+  let html = rows.map(r=>'<div class="flex justify-between gap-3 text-xs py-1.5 border-b" style="border-color:var(--line)"><span style="color:var(--muted)">'+escapeHtml(r[0])+'</span><b class="text-right" style="color:var(--ink)">'+escapeHtml(String(r[1]))+'</b></div>').join('');
+  const tm = g.temuan || [];
+  html += '<div class="pt-2"><p class="text-[10px] font-bold uppercase tracking-wide mb-1" style="color:var(--muted)">Temuan Utama</p>';
+  html += tm.length ? tm.map(t=>'<div class="rounded-xl px-3 py-2 mb-1.5" style="background:rgba(15,23,42,.03)"><p class="text-xs font-semibold" style="color:var(--ink)">'+(GB_SECTIONS[t.kategori] ? escapeHtml(t.kategori)+'. '+escapeHtml(GB_SECTIONS[t.kategori]) : 'Lainnya')+'</p><p class="text-[11px]" style="color:var(--muted)">'+escapeHtml(t.temuan||'-')+(t.dampak ? ' &middot; Dampak: '+escapeHtml(t.dampak) : '')+'</p></div>').join('')
+    : '<p class="text-[11px]" style="color:var(--muted)">Tidak ada temuan.</p>';
+  html += '</div>';
+  const ac = g.actions || [];
+  html += '<div class="pt-2"><p class="text-[10px] font-bold uppercase tracking-wide mb-1" style="color:var(--muted)">Action Plan</p>';
+  html += ac.length
+    ? '<div class="overflow-x-auto"><table class="w-full text-[11px]"><thead><tr class="text-left" style="color:var(--muted)"><th class="py-1.5 pr-3">Tindakan</th><th class="py-1.5 pr-3">PIC</th><th class="py-1.5 pr-3">Deadline</th><th class="py-1.5">Status</th></tr></thead><tbody>'
+      + ac.map(a=>'<tr class="border-t" style="border-color:var(--line)"><td class="py-1.5 pr-3" style="color:var(--ink)">'+escapeHtml(a.tindakan||'-')+'</td><td class="py-1.5 pr-3">'+escapeHtml(a.pic||'-')+'</td><td class="py-1.5 pr-3">'+escapeHtml(rcvFmtDate(a.deadline)||'-')+'</td><td class="py-1.5">'+gbActionBadge(a.status)+'</td></tr>').join('')
+      + '</tbody></table></div>'
+    : '<p class="text-[11px]" style="color:var(--muted)">Tidak ada action plan.</p>';
+  html += '</div>';
+  const ph = g.photos || [];
+  html += '<div class="pt-2"><p class="text-[10px] font-bold uppercase tracking-wide mb-1" style="color:var(--muted)">Foto Genba ('+ph.length+')</p>';
+  html += ph.length
+    ? '<div class="grid grid-cols-3 sm:grid-cols-4 gap-2">'+ph.map((p,i)=>'<button type="button" class="relative rounded-lg overflow-hidden border" style="border-color:var(--line)" onclick="gbvOpenPhoto(\''+escapeHtml(String(g.id))+'\','+i+')" aria-label="Buka foto"><img src="'+escapeHtml(p.url)+'" alt="'+escapeHtml(p.name||'Foto genba')+'" class="w-full h-20 object-cover" loading="lazy"><span class="absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded" style="background:#fff;color:var(--brand-700)">'+(p.label==='after'?'After':'Before')+'</span></button>').join('')+'</div>'
+    : '<p class="text-[11px]" style="color:var(--muted)">Belum ada foto.</p>';
+  html += '</div>';
+  document.getElementById('gbv-body').innerHTML = html;
+  document.getElementById('gbv-modal').classList.remove('hidden');
+}
+function gbvOpenPhoto(id, idx){
+  const g = gbList().find(x=>String(x.id)===String(id));
+  const p = g && g.photos && g.photos[idx];
+  if(p && p.url) window.open(p.url, '_blank');
+}
+function gbvClose(){ document.getElementById('gbv-modal').classList.add('hidden'); }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ rcvClose(); gbvClose(); } });
 
 /* ---------- AI briefing suara: bacakan KPI tertinggi & terendah ----------
    Memakai Web Speech API bawaan browser (tanpa API key / biaya).
@@ -3270,6 +3369,7 @@ function renderAll(){
   try{ renderBmTicker(); }catch(e){ console.warn(e); }
   try{ renderSalesJualan(); }catch(e){ console.warn(e); }
   try{ renderRecruitmentViewer(); }catch(e){ console.warn(e); }
+  try{ renderGenbaViewer(); }catch(e){ console.warn(e); }
 }
 
 /* ---------- Skor KPI bulan sebelumnya (historis) ---------- */
