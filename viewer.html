@@ -754,6 +754,17 @@ body.present-mode .kpi-gauge-inner{ width:106px; height:106px; }
     </div>
 
 
+    <div class="card p-5 hidden" id="rc-card">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+        <div>
+          <p class="text-sm font-bold">Kandidat Rekrutmen</p>
+          <p id="rc-sub" class="text-xs" style="color:var(--muted)">Memuat data…</p>
+        </div>
+        <div id="rc-stage-chips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+      <div id="rc-list" class="mt-2" style="max-height:420px;overflow:auto"></div>
+    </div>
+
     <div class="card p-5 hidden" id="sj-card" style="contain:inline-size">
       <p class="text-sm font-bold">Sales Aktif</p>
       <p id="sj-sub" class="text-xs mb-3" style="color:var(--muted)"></p>
@@ -835,6 +846,17 @@ body.present-mode .kpi-gauge-inner{ width:106px; height:106px; }
       </div>
       <p id="kpi-detail-subtitle" class="text-xs text-slate-500 mb-4"></p>
       <div id="kpi-detail-body" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <div id="rcv-modal" class="hidden fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="card p-6 w-full max-w-xl max-h-[85vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-1">
+        <p id="rcv-title" class="text-sm font-extrabold text-slate-900">Detail Kandidat</p>
+        <button onclick="rcvClose()" aria-label="Tutup dialog" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p id="rcv-subtitle" class="text-xs text-slate-500 mb-4"></p>
+      <div id="rcv-body" class="space-y-2"></div>
     </div>
   </div>
 
@@ -3021,6 +3043,69 @@ function renderSalesJualan(){
     }).join('') + '</tbody></table>';
 }
 
+/* ---------- Kandidat Rekrutmen (read-only, data dari admin) ---------- */
+const RCV_STAGES = ['Lamaran Masuk','Screening','Interview HR','Interview User','Offering','Diterima','Ditolak'];
+function rcvList(){ return Array.isArray(state.recruitment) ? state.recruitment : []; }
+function rcvBadge(stage){
+  const s = String(stage||'');
+  const cls = s==='Diterima' ? 'badge-green' : s==='Ditolak' ? 'badge-red' : /Interview|Offering|Screening/.test(s) ? 'badge-amber' : 'badge-slate';
+  return '<span class="badge '+cls+'">'+escapeHtml(s||'-')+'</span>';
+}
+function rcvFmtDate(ymd){
+  if(!ymd) return '';
+  const d = new Date(ymd);
+  if(isNaN(d)) return String(ymd);
+  return d.getDate() + ' ' + MONTH_NAMES_ID[d.getMonth()] + ' ' + d.getFullYear();
+}
+function renderRecruitmentViewer(){
+  const card = document.getElementById('rc-card');
+  if(!card) return;
+  const list = rcvList().slice().sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
+  if(!list.length){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const withCv = list.filter(c=>c.cv && c.cv.url).length;
+  document.getElementById('rc-sub').textContent = list.length+' kandidat \u00b7 '+withCv+' dengan CV \u00b7 klik kandidat untuk detail';
+  document.getElementById('rc-stage-chips').innerHTML = RCV_STAGES.map(s=>{
+    const n = list.filter(c=>c.tahap===s).length;
+    return n ? '<span class="badge badge-slate">'+escapeHtml(s)+' <b class="ml-0.5">'+n+'</b></span>' : '';
+  }).join('');
+  document.getElementById('rc-list').innerHTML = list.map(c=>{
+    const sub = [c.posisi,c.lokasi,rcvFmtDate(c.tanggal)].filter(Boolean).join(' \u00b7 ');
+    const cv = c.cv && c.cv.url ? '<i class="fa-solid fa-paperclip text-[10px] flex-shrink-0" style="color:var(--brand-600)" title="Ada CV"></i>' : '';
+    return '<button type="button" class="w-full text-left flex items-center gap-3 py-2.5 border-t" style="border-color:var(--line)" onclick="rcvOpen(\''+escapeHtml(String(c.id))+'\')">'
+      + '<div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:var(--brand-50,#f0fdfa);color:var(--brand-600)"><i class="fa-solid fa-user text-xs"></i></div>'
+      + '<div class="min-w-0 flex-1"><p class="text-xs font-bold truncate" style="color:var(--ink)">'+escapeHtml(c.nama||'Tanpa nama')+'</p>'
+      + '<p class="text-[10px] truncate" style="color:var(--muted)">'+(escapeHtml(sub)||'-')+'</p></div>'
+      + cv + rcvBadge(c.tahap)
+      + '<i class="fa-solid fa-chevron-right text-[9px] flex-shrink-0" style="color:var(--muted)"></i>'
+      + '</button>';
+  }).join('');
+}
+function rcvOpen(id){
+  const c = rcvList().find(x=>String(x.id)===String(id));
+  if(!c) return;
+  document.getElementById('rcv-title').textContent = c.nama || 'Kandidat';
+  document.getElementById('rcv-subtitle').innerHTML = rcvBadge(c.tahap) + (c.posisi ? ' <span class="ml-1">'+escapeHtml(c.posisi)+'</span>' : '');
+  const rows = [
+    ['Lokasi', c.lokasi], ['No HP', c.nohp], ['Sumber lamaran', c.sumber],
+    ['PIC Recruitment', c.pic], ['Tanggal melamar', rcvFmtDate(c.tanggal)],
+    ['Tanggal diterima', rcvFmtDate(c.tglterima)], ['Catatan', c.catatan]
+  ].filter(r=>r[1]);
+  const cvRow = c.cv && c.cv.url
+    ? '<div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background:rgba(15,23,42,.03)"><span class="text-xs truncate"><i class="fa-solid fa-file-lines mr-1.5" style="color:var(--brand-600)"></i>'+escapeHtml(c.cv.name||'CV')+'</span><button type="button" class="btn-voice" style="padding:5px 12px;font-size:11px" onclick="rcvOpenCv(\''+escapeHtml(String(c.id))+'\')"><i class="fa-solid fa-eye"></i> Lihat CV</button></div>'
+    : '<p class="text-xs" style="color:var(--muted)"><i class="fa-solid fa-paperclip mr-1.5"></i>CV belum diupload</p>';
+  document.getElementById('rcv-body').innerHTML = rows.map(r=>'<div class="flex justify-between gap-3 text-xs py-1.5 border-b" style="border-color:var(--line)"><span style="color:var(--muted)">'+escapeHtml(r[0])+'</span><b class="text-right" style="color:var(--ink)">'+escapeHtml(String(r[1]))+'</b></div>').join('')
+    + '<div class="pt-2">'+cvRow+'</div>';
+  document.getElementById('rcv-modal').classList.remove('hidden');
+}
+function rcvOpenCv(id){
+  const c = rcvList().find(x=>String(x.id)===String(id));
+  if(!c || !c.cv || !c.cv.url) return;
+  window.open(c.cv.url, '_blank');
+}
+function rcvClose(){ document.getElementById('rcv-modal').classList.add('hidden'); }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') rcvClose(); });
+
 /* ---------- AI briefing suara: bacakan KPI tertinggi & terendah ----------
    Memakai Web Speech API bawaan browser (tanpa API key / biaya).
    Teks ringkasan dibangun ulang setiap kali filter berubah. */
@@ -3184,6 +3269,7 @@ function renderAll(){
   try{ renderSp3k(); }catch(e){ console.warn(e); }
   try{ renderBmTicker(); }catch(e){ console.warn(e); }
   try{ renderSalesJualan(); }catch(e){ console.warn(e); }
+  try{ renderRecruitmentViewer(); }catch(e){ console.warn(e); }
 }
 
 /* ---------- Skor KPI bulan sebelumnya (historis) ---------- */

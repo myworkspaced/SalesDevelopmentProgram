@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id" class="h-full">
 <head>
 <meta charset="UTF-8">
@@ -749,10 +749,32 @@ body.theme-ocean #theme-toggle .i-teal{ display:none; }
 body.theme-ocean #theme-toggle .i-ocean{ display:inline; }
 body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-50); }
 
-/* ---------- 15. Cetak ---------- */
+/* ---------- 15. Animasi pindah menu ---------- */
+@keyframes tabEnter{
+  from{ opacity:0; transform:translateY(10px); }
+  to{ opacity:1; transform:translateY(0); }
+}
+.tab-enter{ animation:tabEnter .28s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce){ .tab-enter{ animation:none; } }
+
+/* Garis progres scroll di bawah header */
+header{ position:relative; }
+#scroll-progress{
+  position:absolute; left:0; right:0; bottom:0; height:2px;
+  pointer-events:none; overflow:hidden;
+}
+#scroll-progress::after{
+  content:''; display:block; height:100%; width:100%;
+  transform:scaleX(var(--sp,0)); transform-origin:left;
+  background:linear-gradient(90deg,var(--brand-500),var(--brand-700));
+  transition:transform .12s linear;
+}
+@media print{ #scroll-progress{ display:none !important; } }
+
+/* ---------- 16. Cetak ---------- */
 @media print{
   body{ background:#fff; }
-  .card{ box-shadow:none !important; border-color:#d0d5dd !important; }
+  .card{ box-shadow:none !important; border-color:#d0d5dd !important; break-inside:avoid; }
 }
 </style>
 </head>
@@ -897,6 +919,7 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
         <button onclick="window.print()" title="Cetak" aria-label="Cetak halaman" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-print text-sm"></i></button>
         <button onclick="logoutAdmin()" title="Keluar" aria-label="Keluar dari akun admin" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 flex items-center justify-center"><i class="fa-solid fa-right-from-bracket text-sm"></i></button>
       </div>
+      <div id="scroll-progress" aria-hidden="true"></div>
     </header>
 
     <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
@@ -1584,7 +1607,7 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
           <div class="kpi text-center">
             <p class="text-xs font-bold text-slate-400 uppercase mb-3">Persentase Penyelesaian</p>
-            <p id="fltl-kpi-pct" class="text-4xl font-extrabold" style="color:#0d9488">0%</p>
+            <p id="fltl-kpi-pct" class="text-4xl font-extrabold" style="color:var(--brand-600)">0%</p>
             <p id="fltl-kpi-pct-sub" class="text-xs text-slate-400 mt-2">0 dari 0 point</p>
           </div>
           <div class="kpi text-center">
@@ -1656,7 +1679,7 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
           </div>
           <div class="kpi text-center">
             <p class="text-xs font-bold text-slate-400 uppercase mb-3">Total Booking</p>
-            <p id="kcp-kpi-booking" class="text-4xl font-extrabold" style="color:#0e7c63">0</p>
+            <p id="kcp-kpi-booking" class="text-4xl font-extrabold" style="color:var(--brand-600)">0</p>
             <p id="kcp-kpi-booking-sub" class="text-xs text-slate-400 mt-2">Rp 0</p>
           </div>
           <div class="kpi text-center">
@@ -1666,7 +1689,7 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
           </div>
           <div class="kpi text-center">
             <p class="text-xs font-bold text-slate-400 uppercase mb-3">KCP Terbaik</p>
-            <p id="kcp-kpi-top" class="text-2xl font-extrabold" style="color:#0e7c63">-</p>
+            <p id="kcp-kpi-top" class="text-2xl font-extrabold" style="color:var(--brand-600)">-</p>
             <p id="kcp-kpi-top-sub" class="text-xs text-slate-400 mt-2">booking terbanyak</p>
           </div>
         </div>
@@ -1769,7 +1792,7 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
           </div>
           <div class="kpi text-center">
             <p class="text-xs font-bold text-slate-400 uppercase mb-3">Total Booking</p>
-            <p id="sa-kpi-booking" class="text-4xl font-extrabold" style="color:#0e7c63">0</p>
+            <p id="sa-kpi-booking" class="text-4xl font-extrabold" style="color:var(--brand-600)">0</p>
             <p id="sa-kpi-booking-sub" class="text-xs text-slate-400 mt-2">Rp 0</p>
           </div>
         </div>
@@ -1891,7 +1914,7 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
           </div>
           <div class="kpi text-center">
             <p class="text-xs font-bold text-slate-400 uppercase mb-3">Rata-rata % Task</p>
-            <p id="tm-kpi-pct" class="text-4xl font-extrabold" style="color:#0e7c63">0%</p>
+            <p id="tm-kpi-pct" class="text-4xl font-extrabold" style="color:var(--brand-600)">0%</p>
             <p id="tm-kpi-pct-sub" class="text-xs text-slate-400 mt-2">0 dari 0 task</p>
           </div>
           <div class="kpi text-center">
@@ -2206,7 +2229,7 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
           <div class="kpi text-center">
             <p class="text-xs font-bold text-slate-400 uppercase mb-3">Keterlaksanaan Monthly</p>
-            <p id="sc-kpi-pct" class="text-4xl font-extrabold" style="color:#0d9488">0%</p>
+            <p id="sc-kpi-pct" class="text-4xl font-extrabold" style="color:var(--brand-600)">0%</p>
             <p id="sc-kpi-pct-sub" class="text-xs text-slate-400 mt-2">0 dari 0 sesi</p>
           </div>
           <div class="kpi text-center">
@@ -2257,6 +2280,8 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
             <p class="text-sm font-bold">Daftar Kandidat</p>
             <div class="flex items-center gap-2 flex-wrap">
               <button class="btn-primary" onclick="openCandidate()"><i class="fa-solid fa-plus mr-1"></i>Tambah Kandidat</button>
+              <input id="rc-import-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importCandidatesFile(event)">
+              <button class="btn-ghost" onclick="document.getElementById('rc-import-input').click()" title="Import kandidat dari file Excel/CSV (format export Pintarnya atau format sendiri: kolom Nama Kandidat/CV Kandidat dst.)"><i class="fa-solid fa-file-import mr-1"></i>Import Kandidat</button>
               <button class="btn-ghost" onclick="exportCandidates()"><i class="fa-solid fa-file-excel mr-1"></i>Export Excel</button>
             </div>
           </div>
@@ -2294,6 +2319,15 @@ body.theme-ocean #theme-toggle{ color:var(--brand-600); background:var(--brand-5
               <button onclick="closeCandidate()" class="text-slate-400" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label class="text-[11px] font-bold text-slate-500">Nama kandidat</label><input id="rc-f-nama" type="text" class="field" ></div><div><label class="text-[11px] font-bold text-slate-500">No HP</label><input id="rc-f-nohp" type="tel" class="field" ></div><div><label class="text-[11px] font-bold text-slate-500">Posisi dilamar</label><input id="rc-f-posisi" type="text" class="field" ></div><div><label class="text-[11px] font-bold text-slate-500">Lokasi</label><input id="rc-f-lokasi" type="text" class="field" ></div><div><label class="text-[11px] font-bold text-slate-500">Sumber lamaran</label><input id="rc-f-sumber" type="text" class="field" placeholder="mis. Job Fair, Referral"></div><div><label class="text-[11px] font-bold text-slate-500">PIC Recruitment</label><input id="rc-f-pic" type="text" class="field" ></div><div><label class="text-[11px] font-bold text-slate-500">Tanggal melamar</label><input id="rc-f-tanggal" type="date" class="field" ></div><div><label class="text-[11px] font-bold text-slate-500">Tahap</label><select id="rc-f-tahap" class="field"></select></div><div><label class="text-[11px] font-bold text-slate-500">Tanggal diterima</label><input id="rc-f-tglterima" type="date" class="field"></div></div>
+            <label class="text-[11px] font-bold text-slate-500 mt-3 block">CV / Berkas Lamaran</label>
+            <input id="rc-cv-input" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" class="hidden" onchange="rcCvPicked(event)">
+            <div class="flex items-center gap-2 flex-wrap mt-1">
+              <button type="button" id="rc-cv-upload-btn" class="btn-ghost !py-1.5 !px-3 text-[11px]" onclick="document.getElementById('rc-cv-input').click()"><i class="fa-solid fa-paperclip mr-1"></i>Upload CV</button>
+              <span id="rc-cv-name" class="text-[11px] text-slate-400">Belum ada file</span>
+              <button type="button" id="rc-cv-view-btn" class="hidden btn-ghost !py-1 !px-2 text-[11px]" onclick="rcCvOpen()" aria-label="Lihat CV"><i class="fa-solid fa-eye"></i></button>
+              <button type="button" id="rc-cv-remove-btn" class="hidden btn-ghost !py-1 !px-2 !text-red-600" onclick="rcCvRemove()" aria-label="Hapus CV"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">PDF, DOC/DOCX, JPG, atau PNG · maks 10 MB. File disimpan di cloud (Firebase Storage).</p>
             <label class="text-[11px] font-bold text-slate-500 mt-3 block">Catatan</label>
             <textarea id="rc-f-catatan" rows="3" class="field"></textarea>
             <button class="btn-primary w-full mt-4" onclick="saveCandidate()">Simpan Kandidat</button>
@@ -3563,7 +3597,7 @@ function renderGciWeekly(monthKey){
         labels: weeks.map(w=>w.label),
         datasets:[
           { label:'Prospek', data: weeks.map(w=>w.total), backgroundColor:'#cbd5e1', borderRadius:6, maxBarThickness:28 },
-          { label:'Booking', data: weeks.map(w=>w.booking), backgroundColor:'#0e7c63', borderRadius:6, maxBarThickness:28 }
+          { label:'Booking', data: weeks.map(w=>w.booking), backgroundColor:chartBrand(), borderRadius:6, maxBarThickness:28 }
         ]
       },
       options:{ responsive:true, scales:{ y:{ beginAtZero:true } }, plugins:{ legend:{ position:'bottom', labels:{boxWidth:10,font:{size:10}} } } }
@@ -3636,7 +3670,7 @@ function renderPencapaian(){
       labels,
       datasets:[
         { type:'bar', label:'Total Prospek', data:totalData, backgroundColor:'#cbd5e1', borderRadius:6, maxBarThickness:34, order:2 },
-        { type:'bar', label:'Booking', data:bookingData, backgroundColor:'#0e7c63', borderRadius:6, maxBarThickness:34, order:2 },
+        { type:'bar', label:'Booking', data:bookingData, backgroundColor:chartBrand(), borderRadius:6, maxBarThickness:34, order:2 },
         { type:'line', label:'Nominal Booking (Rp jt)', data:nominalData, borderColor:'#f59e0b', backgroundColor:'#f59e0b', tension:.3, yAxisID:'y1', order:1 }
       ]
     },
@@ -3663,7 +3697,7 @@ function renderPencapaian(){
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#0e7c63';
+      ctx.fillStyle = chartBrand();
       ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(aggA.conversion + '%', cx, cy - 10);
       ctx.fillStyle = '#94a3b8';
@@ -3676,7 +3710,7 @@ function renderPencapaian(){
     type:'doughnut',
     data:{
       labels: statusKeys.map(k=>GCI_STATUS_LABELS[k]),
-      datasets:[{ data: statusKeys.map(k=>aggA[k]), backgroundColor:['#94a3b8','#0e7c63'] }]
+      datasets:[{ data: statusKeys.map(k=>aggA[k]), backgroundColor: statusKeys.map(k=> k==='booking' ? chartBrand() : '#94a3b8') }]
     },
     options:{ responsive:true, cutout:'68%', plugins:{ legend:{ position:'bottom', labels:{boxWidth:10,font:{size:10}} } } },
     plugins:[gciCenterTextPlugin]
@@ -4603,7 +4637,7 @@ function updateDashboardRealtimeKpiStrip(){
     el.innerText = (typeof v==='number' ? v : v) + (suffix||'');
     const n = Number(v);
     if(!isNaN(n)){
-      el.style.color = n>=80 ? '#15803d' : n>=50 ? '#d97706' : '#64748b';
+      el.style.color = n>=80 ? '#15803d' : n>=50 ? '#b45309' : '#64748b';
     }
   };
   set('rt-kpi-agenda', metrics.agenda, '%');
@@ -6452,6 +6486,8 @@ function importTasklistMarketingExcel(event){
 const RC_STAGES = ['Lamaran Masuk','Screening','Interview HR','Interview User','Offering','Diterima','Ditolak'];
 const RC_KEYS = ['nama','nohp','posisi','lokasi','sumber','pic','tanggal','tahap','catatan','tglterima'];
 let rcEditId = null;
+let rcCvMeta = null;   // { name, url, path, size, type } CV kandidat yang sedang diedit
+let rcCvBusy = false;
 function rcList(){ if(!Array.isArray(state.recruitment)) state.recruitment = []; return state.recruitment; }
 function rcFiltered(){
   const q = document.getElementById('rc-search').value.trim().toLowerCase();
@@ -6487,6 +6523,7 @@ function renderRecruitment(){
     ${['tanggal','nama','nohp','posisi','lokasi','sumber','pic'].map(k=>`<td class="py-2 pr-3">${escapeHtml(c[k])||'-'}</td>`).join('')}
     <td class="py-2 pr-3"><span class="badge ${c.tahap==='Diterima'?'badge-green':c.tahap==='Ditolak'?'badge-red':'badge-blue'}">${escapeHtml(c.tahap)}</span></td>
     <td class="py-2"><button class="btn-ghost !py-1 !px-2" onclick="openCandidate('${c.id}')" aria-label="Edit"><i class="fa-solid fa-pen"></i></button>
+    ${c.cv && c.cv.url ? `<button class="btn-ghost !py-1 !px-2" onclick="rcCvOpen('${c.id}')" aria-label="Lihat CV" title="Lihat CV: ${escapeHtml(c.cv.name||'CV')}"><i class="fa-solid fa-paperclip"></i></button>` : ''}
     <button class="btn-ghost !py-1 !px-2 !text-red-600" onclick="deleteCandidate('${c.id}')" aria-label="Hapus"><i class="fa-solid fa-trash-can"></i></button></td></tr>`).join('');
   const empty = document.getElementById('rc-empty');
   empty.classList.toggle('hidden', rows.length>0);
@@ -6496,18 +6533,84 @@ function rcPickStage(s){ const sel=document.getElementById('rc-filter'); sel.val
 function openCandidate(id){
   const c = rcList().find(x=>x.id===id) || { tanggal:toYMD(new Date()), tahap:RC_STAGES[0] };
   rcEditId = c.id || null;
+  rcCvMeta = c.cv || null;
   document.getElementById('rc-f-tahap').innerHTML = RC_STAGES.map(s=>`<option>${s}</option>`).join('');
   RC_KEYS.forEach(k=>{ document.getElementById('rc-f-'+k).value = c[k] || ''; });
   document.getElementById('rc-title').innerText = rcEditId ? 'Edit Kandidat' : 'Tambah Kandidat';
+  renderRcCv();
   document.getElementById('rc-modal').classList.remove('hidden');
 }
 function closeCandidate(){ document.getElementById('rc-modal').classList.add('hidden'); }
+function renderRcCv(){
+  const nameEl = document.getElementById('rc-cv-name');
+  const viewBtn = document.getElementById('rc-cv-view-btn');
+  const rmBtn = document.getElementById('rc-cv-remove-btn');
+  const upBtn = document.getElementById('rc-cv-upload-btn');
+  if(!nameEl) return;
+  if(rcCvBusy){
+    nameEl.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Mengupload CV...';
+    if(viewBtn) viewBtn.classList.add('hidden');
+    if(rmBtn) rmBtn.classList.add('hidden');
+    if(upBtn) upBtn.disabled = true;
+    return;
+  }
+  if(upBtn) upBtn.disabled = false;
+  if(rcCvMeta && rcCvMeta.url){
+    nameEl.innerHTML = '<i class="fa-solid fa-file-lines mr-1" style="color:var(--brand-600)"></i>' + escapeHtml(rcCvMeta.name || 'CV');
+    if(viewBtn) viewBtn.classList.remove('hidden');
+    if(rmBtn) rmBtn.classList.remove('hidden');
+  }else{
+    nameEl.innerText = 'Belum ada file';
+    if(viewBtn) viewBtn.classList.add('hidden');
+    if(rmBtn) rmBtn.classList.add('hidden');
+  }
+}
+async function rcCvPicked(ev){
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if(!file || rcCvBusy) return;
+  if(!/\.(pdf|docx?|jpe?g|png)$/i.test(file.name)){ toast('Format CV harus PDF, DOC/DOCX, JPG, atau PNG'); return; }
+  if(file.size > 10*1024*1024){ toast('Ukuran CV maksimal 10 MB'); return; }
+  const id = rcEditId || ('tmp_'+Date.now());
+  const safeName = file.name.replace(/[^\w.\-]+/g,'_');
+  const path = 'cv/' + id + '/' + Date.now() + '_' + safeName;
+  rcCvBusy = true; renderRcCv();
+  try{
+    const ref = fbStorage.ref(path);
+    await ref.put(file);
+    const url = await ref.getDownloadURL();
+    if(rcCvMeta && rcCvMeta.path && rcCvMeta.path !== path){
+      try{ await fbStorage.ref(rcCvMeta.path).delete(); }catch(_){}
+    }
+    rcCvMeta = { name:file.name, url, path, size:file.size, type:file.type || '' };
+    toast('CV berhasil diupload');
+  }catch(e){
+    console.error('Gagal upload CV:', e);
+    toast('Gagal upload CV: ' + (e.code || e.message || 'cek izin Firebase Storage'));
+  }finally{
+    rcCvBusy = false; renderRcCv();
+  }
+}
+function rcCvOpen(id){
+  const c = id ? rcList().find(x=>x.id===id) : null;
+  const cv = c ? c.cv : rcCvMeta;
+  if(!cv || !cv.url){ toast('CV belum diupload'); return; }
+  window.open(cv.url, '_blank');
+}
+async function rcCvRemove(){
+  if(!rcCvMeta) return;
+  if(!await customConfirm('Hapus CV kandidat ini?')) return;
+  const path = rcCvMeta.path;
+  rcCvMeta = null; renderRcCv();
+  if(path){ try{ await fbStorage.ref(path).delete(); }catch(_){} }
+}
 function saveCandidate(){
   const data = {};
   RC_KEYS.forEach(k=>{ data[k] = document.getElementById('rc-f-'+k).value.trim(); });
   if(!data.nama){ toast('Nama kandidat wajib diisi'); return; }
   if(data.tahap!=='Diterima') data.tglterima = '';
   else if(!data.tglterima) data.tglterima = toYMD(new Date());
+  data.cv = rcCvMeta || null;
   const old = rcList().find(x=>x.id===rcEditId);
   if(old) Object.assign(old, data);
   else rcList().push({ id:'rc_'+Date.now(), ...data });
@@ -6524,17 +6627,133 @@ async function deleteCandidate(id){
 function exportCandidates(){
   const rows = rcFiltered();
   if(!rows.length){ toast('Belum ada kandidat untuk diexport'); return; }
-  const head = ['Nama','No HP','Posisi','Lokasi','Sumber','PIC Recruitment','Tanggal','Tahap','Catatan','Tanggal Diterima'];
+  const head = ['Nama','No HP','Posisi','Lokasi','Sumber','PIC Recruitment','Tanggal','Tahap','Catatan','Tanggal Diterima','CV'];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows.map(c=>RC_KEYS.map(k=>c[k]||''))]), 'Recruitment');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows.map(c=>[...RC_KEYS.map(k=>c[k]||''), c.cv && c.cv.name ? c.cv.name : ''])]), 'Recruitment');
   XLSX.writeFile(wb, 'recruitment.xlsx');
+}
+/* Normalisasi tanggal dari Excel/CSV: dd/mm/yyyy, yyyy-mm-dd, atau Date */
+function rcParseDate(v){
+  if(v == null || v === '') return '';
+  if(v instanceof Date && !isNaN(v)) return toYMD(v);
+  const s = String(v).trim();
+  let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  return '';
+}
+/* Petakan status dari file (mis. Pintarnya) ke tahap recruitment aplikasi */
+function rcStageFromStatus(status){
+  const s = String(status||'').toLowerCase();
+  if(/tolak|tidak sesuai|tidak lolos|reject/.test(s)) return 'Ditolak';
+  if(/terima|hire|hired|onboard/.test(s)) return 'Diterima';
+  if(/offering|offer/.test(s)) return 'Offering';
+  if(/interview user/.test(s)) return 'Interview User';
+  if(/interview/.test(s)) return 'Interview HR';
+  if(/screen|seleksi|screening/.test(s)) return 'Screening';
+  return 'Lamaran Masuk';
+}
+/* Import kandidat dari Excel/CSV (format export Pintarnya atau kolom standar) */
+function importCandidatesFile(ev){
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    try{
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array', cellDates:true });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval:'', raw:false });
+      if(!rows.length){ toast('File kosong atau tidak ada baris data'); return; }
+      const norm = k => String(k).toLowerCase().replace(/\s+/g,' ').trim();
+      const pick = (row, names) => {
+        for(const n of names){
+          for(const k of Object.keys(row)){
+            if(norm(k) === norm(n)) return row[k];
+          }
+        }
+        return '';
+      };
+      const existing = rcList();
+      const seen = new Set(existing.map(c=>String(c.nama||'').toLowerCase()+'|'+String(c.nohp||'')));
+      const cvSeen = new Set(existing.map(c=>c.cv && c.cv.url).filter(Boolean));
+      const added = [];
+      let skipped = 0;
+      rows.forEach(row=>{
+        const nama = String(pick(row, ['Nama Kandidat','Nama'])).trim();
+        if(!nama) return;
+        const nohp = String(pick(row, ['Nomor Telepon','No HP','Telepon'])).trim();
+        const cvRaw = String(pick(row, ['CV Kandidat','CV','Link CV'])).trim();
+        const cvIsUrl = /^https?:\/\//i.test(cvRaw);
+        const key = nama.toLowerCase()+'|'+nohp;
+        if(seen.has(key) || (cvIsUrl && cvSeen.has(cvRaw))){ skipped++; return; }
+        seen.add(key); if(cvIsUrl) cvSeen.add(cvRaw);
+        const status = String(pick(row, ['Status'])).trim();
+        const tgl = rcParseDate(pick(row, ['Melamar Pada','Tanggal Melamar','Tanggal']));
+        const posisi = String(pick(row, ['Posisi Yang Dilamar','Posisi'])).trim();
+        const lokasi = String(pick(row, ['Kota Penempatan','Lokasi']) || pick(row, ['Kota/Kabupaten Domisili'])).trim();
+        const perusahaan = String(pick(row, ['Nama Perusahaan'])).trim();
+        const profil = String(pick(row, ['Profil Kandidat di Pintarnya','Profil Kandidat'])).trim();
+        let sumber = String(pick(row, ['Sumber Lamaran','Sumber'])).trim();
+        if(!sumber) sumber = /pintarnya/i.test(cvRaw+profil) ? 'Pintarnya' : 'Import Excel';
+        const cat = [];
+        const idEk = pick(row, ['ID']); if(idEk) cat.push('ID sumber: '+idEk);
+        if(perusahaan) cat.push('Perusahaan: '+perusahaan);
+        const email = pick(row, ['Email']); if(email) cat.push('Email: '+email);
+        const skr = pick(row, ['Sesuai Kriteria Skrining']); if(skr) cat.push('Sesuai skrining: '+skr);
+        const dom = [pick(row,['Kecamatan Domisili']), pick(row,['Kota/Kabupaten Domisili']), pick(row,['Provinsi Domisili'])].filter(Boolean).join(', ');
+        if(dom) cat.push('Domisili: '+dom);
+        const lain = [];
+        const usia = pick(row, ['Usia']); if(usia !== '') lain.push('usia '+usia);
+        const pend = pick(row, ['Pendidikan Terakhir']); if(pend) lain.push(pend);
+        const exp = pick(row, ['Total Pengalaman (Tahun)']); if(exp !== '') lain.push(exp+' th pengalaman');
+        const jk = pick(row, ['Jenis Kelamin']); if(jk) lain.push(jk);
+        if(lain.length) cat.push(lain.join(' · '));
+        const tglLahir = rcParseDate(pick(row, ['Tanggal Lahir'])); if(tglLahir) cat.push('Tgl lahir: '+tglLahir);
+        const expKerja = pick(row, ['Pengalaman Kerja Terakhir']); if(expKerja) cat.push('Pengalaman terakhir: '+expKerja);
+        if(cvRaw && !cvIsUrl) cat.push('CV (file): '+cvRaw);
+        const bio = pick(row, ['Bio Kandidat']); if(bio) cat.push('Bio: '+bio);
+        if(profil) cat.push('Profil: '+profil);
+        const tahap = rcStageFromStatus(status);
+        added.push({
+          id: 'rc_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),
+          nama, nohp, posisi, lokasi, sumber,
+          pic: String(pick(row, ['PIC Recruitment','PIC'])).trim(),
+          tanggal: tgl, tahap,
+          catatan: cat.join('\n'),
+          tglterima: tahap==='Diterima' ? (tgl || toYMD(new Date())) : '',
+          cv: cvIsUrl ? { name:'CV '+nama+'.pdf', url:cvRaw, path:'' } : null
+        });
+      });
+      if(!added.length){ toast('Tidak ada kandidat baru — semua baris sudah pernah diimport'); return; }
+      if(!await customConfirm(`Import ${added.length} kandidat dari file "${file.name}"?` + (skipped ? ` (${skipped} baris duplikat akan dilewati)` : ''))) return;
+      rcList().push(...added);
+      saveState(); renderRecruitment();
+      toast(`${added.length} kandidat diimport` + (skipped ? `, ${skipped} duplikat dilewati` : ''));
+    }catch(err){
+      console.error('Gagal import kandidat:', err);
+      toast('Gagal membaca file: ' + (err.message || err));
+    }
+  };
+  reader.readAsArrayBuffer(file);
 }
 
 /* ===================== RENDER: NAV / TABS ===================== */
 function switchTab(tab){
   closeSidebarOnNavigate();
+  document.querySelector('main').scrollTop = 0;
   document.querySelectorAll('[id^="tab-"]').forEach(el=>el.classList.add('tab-hidden'));
-  document.getElementById('tab-'+tab).classList.remove('tab-hidden');
+  const panel = document.getElementById('tab-'+tab);
+  panel.classList.remove('tab-hidden');
+  // Animasi masuk: putar ulang setiap kali menu dipindah
+  if(!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)){
+    panel.classList.remove('tab-enter');
+    void panel.offsetWidth; // paksa reflow supaya animasi bisa diputar ulang
+    panel.classList.add('tab-enter');
+    clearTimeout(panel._tabAnimT);
+    panel._tabAnimT = setTimeout(()=>panel.classList.remove('tab-enter'), 350);
+  }
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
   document.getElementById('nav-'+tab).classList.add('active');
   const titles = {
@@ -6555,6 +6774,7 @@ function switchTab(tab){
   };
   document.getElementById('page-eyebrow').innerText = titles[tab][0];
   document.getElementById('page-title').innerText = titles[tab][1];
+  document.title = titles[tab][1] + ' · SalesPro Academy';
   if(tab==='dashboard'){ renderDashboard(); renderResume(); renderResumeKpi(); }
   if(tab==='resumekpi'){
     // Default filter ke bulan berjalan supaya tabel & KPI konsisten
@@ -6767,6 +6987,13 @@ function closeSidebarForce(){
    Hanya mengubah class di <body> + preferensi di localStorage. */
 function currentTheme(){
   return document.body.classList.contains('theme-ocean') ? 'ocean' : 'teal';
+}
+/* Warna brand untuk grafik Chart.js - dibaca dari CSS variable supaya ikut tema aktif */
+function chartBrand(){
+  try{
+    const v = getComputedStyle(document.body).getPropertyValue('--brand-600').trim();
+    return v || '#0d9488';
+  }catch(e){ return '#0d9488'; }
 }
 function applyTheme(name){
   const ocean = name === 'ocean';
@@ -6995,7 +7222,7 @@ function renderDashboard(){
     try{
       moduleScoreChart = new Chart(ctx, {
         type:'bar',
-        data:{ labels, datasets:[{ label:'Rata-rata skor', data, backgroundColor:'#0d9488', borderRadius:6, maxBarThickness:36 }] },
+        data:{ labels, datasets:[{ label:'Rata-rata skor', data, backgroundColor:chartBrand(), borderRadius:6, maxBarThickness:36 }] },
         options:{ responsive:true, scales:{ y:{ beginAtZero:true, max:100 } }, plugins:{ legend:{ display:false } } }
       });
     }catch(e){ console.warn('chart skip', e); }
@@ -7397,7 +7624,7 @@ function renderResumeKpiTrendChart(){
         ${rows.map(([name,arr])=>`<tr class="border-b" style="border-color:var(--line)">
           <td class="py-1.5 pr-2 font-medium text-slate-600">${name}</td>
           ${arr.map(v=>{
-            const c = v>=80?'#15803d':v>=50?'#d97706':'#94a3b8';
+            const c = v>=80?'#15803d':v>=50?'#b45309':'#94a3b8';
             return `<td class="text-center py-1.5 font-bold" style="color:${c}">${v}%</td>`;
           }).join('')}
         </tr>`).join('')}
@@ -7573,7 +7800,7 @@ function renderResumeKpi(){
   const setPctColor = (id, pct) => {
     const el = document.getElementById(id);
     if(!el) return;
-    el.style.color = pct >= 80 ? 'var(--brand-600)' : pct >= 60 ? '#d97706' : '#dc2626';
+    el.style.color = pct >= 80 ? 'var(--brand-600)' : pct >= 60 ? '#b45309' : '#dc2626';
   };
   setPctColor('resumekpi-agenda-pct', agendaStats.pct);
   setPctColor('resumekpi-training-pct', trainingPct);
@@ -7754,7 +7981,7 @@ function renderKpiWeekly(){
     const score = kpiScoreForAchv(ind.key, achv, __wmk);
     const result = Math.round(score*(weight/100)*1000)/1000;
     total += result;
-    const achvColor = achv>=100 ? 'var(--brand-600)' : achv>=80 ? '#d97706' : '#dc2626';
+    const achvColor = achv>=100 ? 'var(--brand-600)' : achv>=80 ? '#b45309' : '#dc2626';
     return `<tr class="border-b border-slate-100 hover:bg-slate-50/40">
       <td class="px-4 py-2.5 text-xs font-medium text-slate-700">${escapeHtml(ind.label)}</td>
       <td class="px-2 py-2 text-center">
@@ -8240,7 +8467,7 @@ function renderAgendaWajibDetailModal(){
     const done = items.filter(e=>getAgendaEffectiveStatus(e)==='selesai').length;
     const total = items.length;
     const pct = total ? Math.round((done/total)*100) : 0;
-    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#d97706' : '#dc2626';
+    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#b45309' : '#dc2626';
     const barBg = pct>=100 ? '#16a34a' : pct>=70 ? 'var(--brand-500)' : pct>=40 ? '#f59e0b' : '#ef4444';
     const headBg = pct>=100 ? '#f0fdf4' : '#f8fafc';
     const rows = items.map(e=>{
@@ -8350,7 +8577,7 @@ function renderFeedbackDetailModal(){
     const done = items.filter(f=>f.status==='done').length;
     const tot = items.length;
     const pct = tot ? Math.round((done/tot)*100) : 0;
-    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#d97706' : '#dc2626';
+    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#b45309' : '#dc2626';
     const barBg = pct>=100 ? '#16a34a' : pct>=70 ? 'var(--brand-500)' : pct>=40 ? '#f59e0b' : '#ef4444';
     const headBg = pct>=100 ? '#f0fdf4' : '#f8fafc';
     const rows = items.map(f=>{
@@ -8423,7 +8650,7 @@ function renderCoachingDetailModal(){
     const tot = items.length;
     const pct = tot ? Math.round((done/tot)*100) : 0;
     const avgAct = Math.min(100, Math.round(items.reduce((s,f)=>s+(Number(f.actual)||0),0)/tot));
-    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#d97706' : '#dc2626';
+    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#b45309' : '#dc2626';
     const barBg = pct>=100 ? '#16a34a' : pct>=70 ? 'var(--brand-500)' : pct>=40 ? '#f59e0b' : '#ef4444';
     const headBg = pct>=100 ? '#f0fdf4' : '#f8fafc';
     const rows = items.map(f=>{
@@ -8496,7 +8723,7 @@ function renderApplyDetailModal(){
     const dN = peopleStats.done;
     const tot = peopleStats.total;
     const pct = peopleStats.pct;
-    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#d97706' : '#dc2626';
+    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#b45309' : '#dc2626';
     const barBg = pct>=100 ? '#16a34a' : pct>=70 ? 'var(--brand-500)' : pct>=40 ? '#f59e0b' : '#ef4444';
     const headBg = pct>=100 ? '#f0fdf4' : '#f8fafc';
     const byPerson = {};
@@ -8511,7 +8738,7 @@ function renderApplyDetailModal(){
       personTasks.forEach(t=>{ const c = tmCounts(t); personTot += c.total; personDone += c.done; });
       const personPct = personTot>0 ? Math.round((personDone / personTot) * 100) : 0;
       const ok = personDone>=personTot;
-      const pColor = personPct>=100 ? '#15803d' : personPct>=70 ? 'var(--brand-600)' : personPct>=40 ? '#d97706' : '#dc2626';
+      const pColor = personPct>=100 ? '#15803d' : personPct>=70 ? 'var(--brand-600)' : personPct>=40 ? '#b45309' : '#dc2626';
       const lastDate = personTasks.map(t=>t.tanggal).filter(Boolean).sort().pop();
       const dateLabel = lastDate ? new Date(lastDate+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short'}) : '—';
       return `<div class="lesson-row !rounded-none !border-0 !border-b !shadow-none" style="background:${ok?'#f0fdf4':'#fff'};border-color:#f1f5f9!important">
@@ -8607,7 +8834,7 @@ function renderImpactDetailModal(){
     const st = impactSalesStats(cumItems);
     const stw = impactSalesStats(items);
     const pct = st.pct;
-    const pctColor = pct>=50 ? '#15803d' : pct>=25 ? 'var(--brand-600)' : pct>=10 ? '#d97706' : '#dc2626';
+    const pctColor = pct>=50 ? '#15803d' : pct>=25 ? 'var(--brand-600)' : pct>=10 ? '#b45309' : '#dc2626';
     const barBg = pct>=50 ? '#16a34a' : pct>=25 ? 'var(--brand-500)' : pct>=10 ? '#f59e0b' : '#ef4444';
     const headBg = pct>=50 ? '#f0fdf4' : '#f8fafc';
     const sellers = Object.keys(stw.sold).filter(u=>stw.sold[u].booking>0)
@@ -8693,7 +8920,7 @@ function renderClosingSkillDetailModal(){
     const growthN = items.filter(x=>x.d.status==='growth').length;
     const total = scoredItems.length;
     const pct = total ? Math.round((growthN/total)*100) : 0;
-    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#d97706' : '#dc2626';
+    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#b45309' : '#dc2626';
     const barBg = pct>=100 ? '#16a34a' : pct>=70 ? 'var(--brand-500)' : pct>=40 ? '#f59e0b' : '#ef4444';
     const headBg = pct>=100 ? '#f0fdf4' : '#f8fafc';
     const avgBatch = scoredItems.length
@@ -8809,7 +9036,7 @@ function renderPesertaListModal(){
     const done = items.filter(p=>overallProgressPct(p)===100).length;
     const total = items.length;
     const pct = total ? Math.round((done/total)*100) : 0;
-    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#d97706' : '#dc2626';
+    const pctColor = pct>=100 ? '#15803d' : pct>=70 ? 'var(--brand-600)' : pct>=40 ? '#b45309' : '#dc2626';
     const barBg = pct>=100 ? '#16a34a' : pct>=70 ? 'var(--brand-500)' : pct>=40 ? '#f59e0b' : '#ef4444';
     const headBg = pct>=100 ? '#f0fdf4' : '#f8fafc';
     const rows = items.map(p=>{
@@ -11425,7 +11652,7 @@ function renderAgendaMonthlyProgress(){
     </div>`;
     return;
   }
-  const ringColor = pct>=80 ? 'var(--brand-600)' : (pct>=50 ? '#d97706' : '#dc2626');
+  const ringColor = pct>=80 ? 'var(--brand-600)' : (pct>=50 ? '#b45309' : '#dc2626');
   let detailHtml = '';
   if(agendaMonthlyDetailOpen){
     const byColor = computeRecurringMonthlyCompletionByColor(year, month);
@@ -11551,7 +11778,7 @@ function renderAgenda(){
     const dots = events.slice(0,4).map(e=>{
       const st = getAgendaEffectiveStatus(e);
       if(st==='selesai') return `<span class="w-1.5 h-1.5 rounded-full inline-block" style="background:#16a34a" title="Selesai"></span>`;
-      if(st==='tunda') return `<span class="w-1.5 h-1.5 rounded-full inline-block" style="background:#d97706" title="Ditunda"></span>`;
+      if(st==='tunda') return `<span class="w-1.5 h-1.5 rounded-full inline-block" style="background:#b45309" title="Ditunda"></span>`;
       const cMeta = agendaEventColorMeta(e);
       return `<span class="w-1.5 h-1.5 rounded-full inline-block" style="background:${cMeta.color}"></span>`;
     }).join('');
@@ -14758,6 +14985,59 @@ fbAuth.onAuthStateChanged(function(user){
     });
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+})();
+</script>
+<script>
+/* Progres scroll di header + tombol Escape */
+(function(){
+  const main = document.querySelector('main');
+  const bar = document.getElementById('scroll-progress');
+  let raf = 0;
+  function updateProgress(){
+    raf = 0;
+    if(!main || !bar) return;
+    const max = main.scrollHeight - main.clientHeight;
+    const p = max > 0 ? Math.min(1, Math.max(0, main.scrollTop / max)) : 0;
+    bar.style.setProperty('--sp', p.toFixed(4));
+  }
+  if(main){
+    main.addEventListener('scroll', ()=>{ if(!raf) raf = requestAnimationFrame(updateProgress); }, { passive:true });
+    updateProgress();
+  }
+
+  document.addEventListener('keydown', function(ev){
+    if(ev.key !== 'Escape') return;    // 1) dropdown pencarian global
+    const searchBox = document.getElementById('global-search-results');
+    if(searchBox && !searchBox.classList.contains('hidden')){
+      closeGlobalSearch();
+      document.getElementById('global-search-input')?.blur();
+      return;
+    }
+    // 2) panel chat AI
+    const panel = document.getElementById('ai-chat-panel');
+    if(panel && !panel.classList.contains('hidden')){ closeAIChat(); return; }
+    // 3) modal teratas (klik tombol tutupnya supaya pembersihan bawaan tetap jalan)
+    const overlays = [...document.querySelectorAll('.modal-overlay:not(.hidden)')];
+    const top = overlays[overlays.length-1];
+    if(top){
+      const btn = [...top.querySelectorAll('button')].find(b=>{
+        const oc = b.getAttribute('onclick') || '';
+        return /^\s*close/i.test(oc) || /fa-xmark|fa-x\b/.test(b.innerHTML);
+      });
+      if(btn) btn.click();
+    }
+  });
+
+  // Grafik & angka brand ikut tema: render ulang tab aktif saat tema diganti
+  document.addEventListener('themechange', function(){
+    const active = document.querySelector('.nav-item.active');
+    if(!active) return;
+    const tab = active.id.replace(/^nav-/, '');
+    if(!tab) return;
+    const y = main ? main.scrollTop : 0;
+    switchTab(tab);
+    if(main) main.scrollTop = y;
+  });
 })();
 </script>
 </body>
