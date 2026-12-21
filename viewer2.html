@@ -805,16 +805,145 @@ a:focus:not(:focus-visible), button:focus:not(:focus-visible), [onclick]:focus:n
 /* Tampilan khusus leaderboard */
 main > :not(.viewer-hero):not(#lb-card):not(#gci-run), .profile-panel, .upd-wrap,
 .viewer-hero .kpi-gauge-wrap, .viewer-hero .ml-auto > div:first-child{ display:none !important; }
-.lb-tab{ border:2px solid var(--line); border-radius:12px; padding:8px 18px; font-weight:800; font-size:13px; }
-.lb-tab[aria-pressed="true"]{ border-color:var(--brand-300); color:var(--brand-300); }
+/* Kartu leaderboard & ticker: transisi halus saat hover */
+#lb-card, #gci-run{ transition:border-color .3s ease, box-shadow .3s ease, transform .3s cubic-bezier(.22,1,.36,1); }
+#lb-card:hover, #gci-run:hover{ border-color:var(--brand-line); }
+#lb-card:hover{ box-shadow:var(--shadow-card), 0 0 46px -28px var(--brand-glow); }
+
+/* Tab BM / SPV / Sales */
+.lb-tab{
+  position:relative;
+  border:2px solid var(--line); border-radius:12px; padding:8px 18px;
+  font-weight:800; font-size:13px;
+  background:var(--panel-2); color:var(--muted);
+  cursor:pointer;
+  transition:border-color .25s ease, color .25s ease, background .25s ease,
+    transform .22s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease;
+}
+.lb-tab:hover{
+  transform:translateY(-2px) scale(1.05);
+  border-color:var(--brand-line); color:var(--ink); background:var(--panel-3);
+}
+.lb-tab:active{ transform:translateY(0) scale(.95); }
+.lb-tab[aria-pressed="true"]{
+  border-color:var(--brand-300); color:var(--brand-300);
+  background:var(--brand-50);
+  box-shadow:0 10px 22px -12px var(--brand-glow), inset 0 1px 0 rgba(255,255,255,.08);
+  animation:lbTabPop .34s cubic-bezier(.34,1.56,.64,1);
+}
+.lb-tab[aria-pressed="true"]:hover{ color:var(--brand-300); border-color:var(--brand-300); }
+@keyframes lbTabPop{
+  0%{ transform:scale(.9); }
+  60%{ transform:scale(1.08); }
+  100%{ transform:scale(1); }
+}
+
+/* Podium: masuk bergantian + terangkat & menyala saat hover */
 .lb-podium{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:16px; align-items:stretch; }
-.lb-top{ border:2px solid var(--line); border-radius:18px; padding:20px 12px; text-align:center; overflow-wrap:anywhere; }
+.lb-top{
+  position:relative;
+  border:2px solid var(--line); border-radius:18px; padding:20px 12px 22px;
+  text-align:center; overflow-wrap:anywhere;
+  background:linear-gradient(180deg, rgba(23,36,61,.55) 0%, rgba(13,21,38,.28) 100%);
+  transition:transform .32s cubic-bezier(.22,1,.36,1), box-shadow .32s ease, border-color .32s ease, background .32s ease;
+  animation:lbCardIn .55s cubic-bezier(.22,1,.36,1) backwards;
+  animation-delay:calc(var(--lb-i, 0) * 90ms);
+}
+.lb-top::after{
+  content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(115deg, transparent 32%, rgba(255,255,255,.09) 48%, transparent 64%);
+  background-size:240% 100%; background-position:130% 0; opacity:0;
+}
+.lb-top:hover::after{ opacity:1; animation:lbSheen .85s ease forwards; }
+@keyframes lbSheen{ from{ background-position:130% 0; } to{ background-position:-90% 0; } }
+@keyframes lbCardIn{ from{ opacity:0; transform:translateY(20px) scale(.95); } to{ opacity:1; transform:none; } }
 .lb-top1{ border-color:#f5c542; } .lb-top2{ border-color:#c0c7d1; } .lb-top3{ border-color:#cd8a55; }
-.lb-link{ font:inherit; color:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:4px; overflow-wrap:anywhere; }
-.lb-medal{ font-size:52px; line-height:1.1; }
+.lb-top:hover{ transform:translateY(-6px); }
+.lb-top1:hover{ box-shadow:0 26px 48px -26px rgba(245,197,66,.6), 0 0 30px -14px rgba(245,197,66,.4); background:linear-gradient(180deg, rgba(245,197,66,.10) 0%, rgba(13,21,38,.3) 100%); }
+.lb-top2:hover{ box-shadow:0 26px 48px -26px rgba(192,199,209,.55), 0 0 30px -14px rgba(192,199,209,.35); background:linear-gradient(180deg, rgba(192,199,209,.09) 0%, rgba(13,21,38,.3) 100%); }
+.lb-top3:hover{ box-shadow:0 26px 48px -26px rgba(205,138,85,.6), 0 0 30px -14px rgba(205,138,85,.4); background:linear-gradient(180deg, rgba(205,138,85,.10) 0%, rgba(13,21,38,.3) 100%); }
+.lb-top > *{
+  position:relative; z-index:1;
+  animation:lbRise .5s cubic-bezier(.22,1,.36,1) backwards;
+}
+.lb-top > :nth-child(1){ animation-delay:calc(var(--lb-i, 0) * 90ms + 40ms); }
+.lb-top > :nth-child(2){ animation-delay:calc(var(--lb-i, 0) * 90ms + 110ms); }
+.lb-top > :nth-child(3){ animation-delay:calc(var(--lb-i, 0) * 90ms + 180ms); }
+.lb-top > :nth-child(4){ animation-delay:calc(var(--lb-i, 0) * 90ms + 220ms); }
+.lb-top > :nth-child(5){ animation-delay:calc(var(--lb-i, 0) * 90ms + 300ms); }
+.lb-top > :nth-child(6){ animation-delay:calc(var(--lb-i, 0) * 90ms + 360ms); }
+.lb-top > .lb-medal{ animation-name:lbMedalIn; animation-duration:.62s; animation-timing-function:cubic-bezier(.34,1.56,.64,1); }
+@keyframes lbRise{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+@keyframes lbMedalIn{ from{ opacity:0; transform:scale(.3) rotate(-25deg); } to{ opacity:1; transform:none; } }
+
+.lb-medal{
+  font-size:52px; line-height:1.1; display:inline-block;
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1), filter .35s ease;
+}
+.lb-top:hover .lb-medal{ transform:translateY(-5px) rotate(-6deg) scale(1.12); filter:drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
+
 .lb-name{ font-size:22px; font-weight:800; margin-top:6px; }
-.lb-book{ font-size:56px; font-weight:800; line-height:1.1; margin-top:10px; }
+.lb-book{
+  font-size:56px; font-weight:800; line-height:1.1; margin-top:10px;
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1), color .3s ease, text-shadow .3s ease;
+}
+.lb-top:hover .lb-book{ transform:scale(1.07); color:#fff; text-shadow:0 0 26px rgba(255,255,255,.22); }
 .lb-muted{ font-size:12px; color:var(--muted); } .lb-meta{ font-size:13px; margin-top:10px; }
+
+/* Nama: SELALU membesar + menyala tiap kursor di atasnya */
+.lb-link{
+  display:inline-block; position:relative;
+  font:inherit; color:inherit; cursor:pointer;
+  padding:1px 5px; margin:-1px -5px; border-radius:8px;
+  text-decoration:underline; text-decoration-thickness:1.5px; text-underline-offset:4px;
+  text-decoration-color:rgba(148,163,184,.55);
+  overflow-wrap:anywhere;
+  transform-origin:center center;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1), color .22s ease,
+    text-decoration-color .22s ease, text-shadow .28s ease;
+}
+.lb-link:hover, .lb-link:focus-visible{
+  transform:scale(1.2);
+  color:var(--brand-300);
+  text-decoration-color:var(--brand-300);
+  text-shadow:0 0 18px var(--brand-glow), 0 0 6px rgba(96,165,250,.4);
+  z-index:3;
+}
+.lb-link:active{ transform:scale(1.08); }
+#lb-list td .lb-link{ transform-origin:left center; }
+
+/* Baris tabel peringkat 4 ke bawah: masuk bergantian + hover menyorot baris */
+#lb-list tbody tr{
+  animation:lbRowIn .45s cubic-bezier(.22,1,.36,1) backwards;
+  animation-delay:calc(var(--lb-r, 0) * 55ms + 140ms);
+}
+@keyframes lbRowIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
+#lb-list tbody td{ transition:background-color .22s ease, box-shadow .22s ease, color .22s ease; }
+#lb-list tbody tr:hover td{ background:rgba(148,163,184,.075); }
+#lb-list tbody tr:hover td:first-child{ box-shadow:inset 3px 0 0 var(--brand-400); color:var(--brand-300); }
+
+/* Nama di running text GCI: ikut membesar saat kursor di atasnya (ticker sudah pause saat di-hover) */
+#gci-track b, .bmt-item b{
+  display:inline-block; padding:1px 4px; margin:-1px -4px; border-radius:6px;
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1), color .2s ease, text-shadow .25s ease;
+}
+#gci-track b:hover, .bmt-item b:hover{
+  transform:scale(1.3); color:var(--brand-300); text-shadow:0 0 14px var(--brand-glow);
+}
+
+/* Daftar booking di modal: masuk bergantian + terangkat saat hover */
+.lb-book-item{
+  animation:lbRise .4s cubic-bezier(.22,1,.36,1) backwards;
+  animation-delay:calc(var(--lb-i, 0) * 45ms + 60ms);
+  transition:transform .25s cubic-bezier(.22,1,.36,1), border-color .25s ease, background-color .25s ease, box-shadow .25s ease;
+}
+.lb-book-item:hover{
+  transform:translateY(-2px) scale(1.012);
+  border-color:var(--brand-line) !important;
+  background:rgba(37,99,235,.10) !important;
+  box-shadow:0 14px 28px -20px rgba(0,0,0,.9);
+}
+
 @media (max-width:640px){ .lb-podium{ grid-template-columns:1fr; } }
 </style>
 </head>
@@ -3770,6 +3899,7 @@ function gciWaktu(t){
   return rcvFmtDate(toYMD(d))+jam;
 }
 var lbTab = 'BM', lbItems = [], lbMonths = [], lbLabel = '';
+var lbTabsSig = '', lbListSig = '';
 // Popup daftar booking per nama (tanpa nominal)
 function lbOpen(i){
   const x = lbItems[i]; if(!x) return;
@@ -3780,7 +3910,7 @@ function lbOpen(i){
   setKpiDetailHeader('Booking '+x.name, lbLabel+' \u00b7 '+list.length+' booking');
   document.getElementById('kpi-detail-body').innerHTML = !list.length
     ? '<p class="text-xs" style="color:var(--muted)">Belum ada booking di periode ini.</p>'
-    : list.map((r,n)=>'<div class="rounded-xl border p-3" style="border-color:var(--line)">'
+    : list.map((r,n)=>'<div class="rounded-xl border p-3 lb-book-item" style="border-color:var(--line);--lb-i:'+n+'">'
       + '<p class="text-sm font-bold">Booking '+(n+1)+'</p>'
       + '<p class="text-xs mt-1">'+escapeHtml([r.project, r.blok?'Blok '+r.blok:'', r.type?'Tipe '+r.type:''].filter(Boolean).join(' \u00b7 ')||'-')+'</p>'
       + '<p class="text-[11px] mt-1" style="color:var(--muted)">'+escapeHtml([gciWaktu(r.tanggal), r.status, lbTab==='Sales'?'':'Sales: '+(nama[saNorm(r.marketing)]||r.marketing)].filter(Boolean).join(' \u00b7 '))+'</p></div>').join('');
@@ -3798,15 +3928,20 @@ function renderLeaderboard(){
     ? 'Input GCI terakhir: '+new Date(gciUpdatedAt).toLocaleString('id-ID',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
     : (last ? 'GCI terakhir: '+gciWaktu(last) : '');
   const sub = document.getElementById('lb-sub'), list = document.getElementById('lb-list');
-  document.getElementById('lb-tabs').innerHTML = ['BM','SPV','Sales'].map(t=>
-    '<button type="button" class="lb-tab" aria-pressed="'+(lbTab===t)+'" onclick="lbSet(\''+t+'\')">'+t+'</button>').join('');
+  const tabsEl = document.getElementById('lb-tabs');
+  // Hanya bangun ulang tab saat pilihan berubah, supaya hover & animasi tidak ter-reset oleh update live
+  if(lbTabsSig !== lbTab || !tabsEl.children.length){
+    lbTabsSig = lbTab;
+    tabsEl.innerHTML = ['BM','SPV','Sales'].map(t=>
+      '<button type="button" class="lb-tab" aria-pressed="'+(lbTab===t)+'" onclick="lbSet(\''+t+'\')">'+t+'</button>').join('');
+  }
   const mk = dashboardGciMonthKey();
   const months = mk ? [mk] : Array.from(new Set(gciData.map(r=>gciMonthKey(r.tanggal)).filter(Boolean))).sort();
-  if(!saList().length || !months.length){ sub.textContent = 'Belum ada data sales.'; list.innerHTML = ''; return; }
+  if(!saList().length || !months.length){ sub.textContent = 'Belum ada data sales.'; list.innerHTML = ''; lbListSig = ''; return; }
   const n = months.length, from = months[0];
   const rows = saBuildRows({ months, prevMonths: saMonthSpan(saMonthAdd(from,-n), saMonthAdd(from,-1)) })
     .filter(r=>kcpNorm(r.s.kcp).indexOf('mind') > -1);
-  if(!rows.length){ sub.textContent = 'Belum ada Sales Aktif dengan KCP MIND.'; list.innerHTML = ''; return; }
+  if(!rows.length){ sub.textContent = 'Belum ada Sales Aktif dengan KCP MIND.'; list.innerHTML = ''; lbListSig = ''; return; }
   let items;
   if(lbTab==='Sales'){
     items = rows.map(r=>({ users:[saNorm(r.s.username)], name:r.s.nama||r.s.username, kcp:r.s.kcp, booking:r.booking, leads:r.leads, target:r.target, kpi:r.kpiPct }));
@@ -3838,17 +3973,20 @@ function renderLeaderboard(){
   const head = ['#','Nama','KCP'].concat(team?['Sales']:[], ['Leads','Booking','Target','KPI']);
   const kpiTxt = x=>x.kpi==null?'-':'<b style="color:'+(x.kpi>=100?'var(--success)':'var(--danger)')+'">'+String(x.kpi).replace('.',',')+'%</b>';
   const podium = '<div class="lb-podium">' + items.slice(0,3).map((x,i)=>
-    '<div class="lb-top lb-top'+(i+1)+'"><div class="lb-medal">'+['\ud83e\udd47','\ud83e\udd48','\ud83e\udd49'][i]+'</div>'
+    '<div class="lb-top lb-top'+(i+1)+'" style="--lb-i:'+i+'"><div class="lb-medal">'+['\ud83e\udd47','\ud83e\udd48','\ud83e\udd49'][i]+'</div>'
     + '<div class="lb-name">'+nameBtn(x,i)+'</div><div class="lb-muted">'+escapeHtml(x.kcp||'-')+(team?' \u00b7 '+x.sales+' sales':'')+'</div>'
     + '<div class="lb-book">'+x.booking+'</div><div class="lb-muted">Booking</div>'
     + '<div class="lb-meta">Leads '+x.leads+' \u00b7 Target '+(x.target==null?'-':x.target)+' \u00b7 KPI '+kpiTxt(x)+'</div></div>').join('') + '</div>';
   const rest = items.length<4 ? '' : '<table class="w-full text-sm whitespace-nowrap text-left"><thead><tr style="color:var(--muted)">'+head.map(x=>'<th class="py-2 pr-3">'+x+'</th>').join('')+'</tr></thead><tbody>'
-    + items.slice(3).map((x,i)=>'<tr class="border-t" style="border-color:var(--line)">'
+    + items.slice(3).map((x,i)=>'<tr class="border-t" style="border-color:var(--line);--lb-r:'+i+'">'
       + '<td class="py-2.5 pr-3 font-bold">'+(i+4)+'</td><td class="pr-3 font-bold">'+nameBtn(x,i+3)+'</td><td class="pr-3">'+escapeHtml(x.kcp||'-')+'</td>'
       + (team?'<td class="pr-3">'+x.sales+'</td>':'')
       + '<td class="pr-3">'+x.leads+'</td><td class="pr-3 font-bold">'+x.booking+'</td><td class="pr-3">'+(x.target==null?'-':x.target)+'</td><td>'+kpiTxt(x)+'</td></tr>').join('')
     + '</tbody></table>';
-  list.innerHTML = podium + rest;
+  // Ganti DOM hanya bila isi/tab berubah: animasi masuk diputar saat ganti tab/filter/data baru,
+  // dan nama yang sedang di-hover tidak ter-reset ketika snapshot live masuk dengan data yang sama.
+  const html = podium + rest, sig = lbTab + '\u0001' + html;
+  if(sig !== lbListSig){ lbListSig = sig; list.innerHTML = html; }
 }
 
 /* ---------- Running text 10 GCI terakhir KCP MIND (tanpa nama konsumen & nominal) ---------- */
