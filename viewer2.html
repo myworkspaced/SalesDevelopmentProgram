@@ -867,7 +867,7 @@ main > :not(.viewer-hero):not(#lb-card), .profile-panel, .upd-wrap,
   <div class="flex flex-col lg:flex-row max-w-[1400px] mx-auto">
   <main class="max-w-6xl mx-auto px-4 py-6 space-y-5 flex-1 w-full">
     <div class="card viewer-hero p-5 flex flex-wrap items-center gap-6">
-      <div id="team-title" style="font-size:clamp(28px,5vw,48px);font-weight:800;letter-spacing:.02em;line-height:1.1">ABUMAMA TEAM</div>
+      <div id="team-title" style="font-size:clamp(28px,5vw,48px);font-weight:800;letter-spacing:.02em;line-height:1.1">ABUMAMA TEAM<div id="lb-update" style="font-size:13px;font-weight:600;letter-spacing:0;margin-top:6px;color:var(--muted)"></div></div>
       <div class="kpi-gauge-wrap cursor-pointer" onclick="openKpiScoreDetail()" title="Klik untuk lihat rincian skor">
         <div class="kpi-gauge" id="kpi-gauge-ring">
           <div class="kpi-gauge-inner">
@@ -3758,6 +3758,16 @@ if(aiVoiceSupported() && window.speechSynthesis.addEventListener){
 var lbTab = 'BM';
 function lbSet(t){ lbTab = t; renderLeaderboard(); }
 function renderLeaderboard(){
+  // Update terakhir = tanggal GCI paling baru di antara sales KCP MIND
+  const mindUsers = new Set(saList().filter(s=>kcpNorm(s.kcp).indexOf('mind') > -1).map(s=>saNorm(s.username)));
+  const last = (gciData||[]).reduce((max,r)=>{
+    if(!mindUsers.has(saNorm(r.marketing)) || !r.tanggal) return max;
+    const d = toYMD(new Date(r.tanggal));
+    return d > max ? d : max;
+  }, '');
+  document.getElementById('lb-update').textContent = gciUpdatedAt
+    ? 'Input GCI terakhir: '+new Date(gciUpdatedAt).toLocaleString('id-ID',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+    : (last ? 'Data GCI sampai: '+rcvFmtDate(last) : '');
   const sub = document.getElementById('lb-sub'), list = document.getElementById('lb-list');
   document.getElementById('lb-tabs').innerHTML = ['BM','SPV','Sales'].map(t=>
     '<button type="button" class="lb-tab" aria-pressed="'+(lbTab===t)+'" onclick="lbSet(\''+t+'\')">'+t+'</button>').join('');
@@ -3859,6 +3869,7 @@ function renderPrevMonthChip(){
 
 /* ---------- Cloud (read-only). State DIGANTI UTUH setelah dinormalisasi, seperti
    applyRemoteWorkspaceData di D; tidak digabung dengan sisa data lama. ---------- */
+var gciUpdatedAt = null;
 function applyCloud(data){
   if(!data) return;
   if(data.state){
@@ -3869,6 +3880,7 @@ function applyCloud(data){
     rebuildModules();
   }
   if(Array.isArray(data.gciData)) gciData = data.gciData;
+  if(data.gciUpdatedAt) gciUpdatedAt = data.gciUpdatedAt;
   if(Array.isArray(data.sp3kData)) sp3kData = data.sp3kData;
   if(Array.isArray(data.posisiScope)) savedPosisiScope = data.posisiScope.slice();
 }

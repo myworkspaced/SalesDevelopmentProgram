@@ -3423,7 +3423,7 @@ function loadGciData(){
 }
 function saveGciData(data){
   localStorage.setItem(GCI_STORAGE_KEY, JSON.stringify(data));
-  cloudSave({ gciData: data });
+  cloudSave({ gciData: data, gciUpdatedAt: new Date().toISOString() }); // jam input GCI terakhir
 }
 let gciData = loadGciData();
 
