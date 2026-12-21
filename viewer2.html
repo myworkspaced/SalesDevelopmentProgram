@@ -998,6 +998,7 @@ main > :not(.viewer-hero):not(#lb-card):not(#gci-run), .profile-panel, .upd-wrap
   <main class="max-w-6xl mx-auto px-4 py-6 space-y-5 flex-1 w-full">
     <div class="card viewer-hero p-5 flex flex-wrap items-center gap-6">
       <div id="team-title" style="font-size:clamp(28px,5vw,48px);font-weight:800;letter-spacing:.02em;line-height:1.1">ABUMAMA TEAM<div id="lb-update" style="font-size:13px;font-weight:600;letter-spacing:0;margin-top:6px;color:var(--muted)"></div></div>
+      <div class="kpi-gauge" style="--gauge-pct:100;cursor:default"><div class="kpi-gauge-inner"><span class="kpi-gauge-label">BOOKING</span><span id="lb-total" class="kpi-gauge-value" style="font-size:1.7rem">-/-</span></div></div>
       <div class="kpi-gauge-wrap cursor-pointer" onclick="openKpiScoreDetail()" title="Klik untuk lihat rincian skor">
         <div class="kpi-gauge" id="kpi-gauge-ring">
           <div class="kpi-gauge-inner">
@@ -3941,6 +3942,7 @@ function renderLeaderboard(){
   const n = months.length, from = months[0];
   const rows = saBuildRows({ months, prevMonths: saMonthSpan(saMonthAdd(from,-n), saMonthAdd(from,-1)) })
     .filter(r=>kcpNorm(r.s.kcp).indexOf('mind') > -1);
+  document.getElementById('lb-total').textContent = rows.reduce((t,r)=>t+r.booking,0) + '/-';  // '/-' = target belum ada
   if(!rows.length){ sub.textContent = 'Belum ada Sales Aktif dengan KCP MIND.'; list.innerHTML = ''; lbListSig = ''; return; }
   let items;
   if(lbTab==='Sales'){
