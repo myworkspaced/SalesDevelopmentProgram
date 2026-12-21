@@ -803,13 +803,14 @@ a:focus:not(:focus-visible), button:focus:not(:focus-visible), [onclick]:focus:n
 </style>
 <style>
 /* Tampilan khusus leaderboard */
-main > :not(.viewer-hero):not(#lb-card), .profile-panel, .upd-wrap,
+main > :not(.viewer-hero):not(#lb-card):not(#gci-run), .profile-panel, .upd-wrap,
 .viewer-hero .kpi-gauge-wrap, .viewer-hero .ml-auto > div:first-child{ display:none !important; }
 .lb-tab{ border:2px solid var(--line); border-radius:12px; padding:8px 18px; font-weight:800; font-size:13px; }
 .lb-tab[aria-pressed="true"]{ border-color:var(--brand-300); color:var(--brand-300); }
 .lb-podium{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:16px; align-items:stretch; }
 .lb-top{ border:2px solid var(--line); border-radius:18px; padding:20px 12px; text-align:center; overflow-wrap:anywhere; }
 .lb-top1{ border-color:#f5c542; } .lb-top2{ border-color:#c0c7d1; } .lb-top3{ border-color:#cd8a55; }
+.lb-link{ font:inherit; color:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:4px; overflow-wrap:anywhere; }
 .lb-medal{ font-size:52px; line-height:1.1; }
 .lb-name{ font-size:22px; font-weight:800; margin-top:6px; }
 .lb-book{ font-size:56px; font-weight:800; line-height:1.1; margin-top:10px; }
@@ -903,6 +904,11 @@ main > :not(.viewer-hero):not(#lb-card), .profile-panel, .upd-wrap,
       <p id="lb-sub" class="text-xs mb-3" style="color:var(--muted)">Memuat data…</p>
       <div id="lb-tabs" class="flex gap-2 mb-3"></div>
       <div id="lb-list" style="overflow-x:auto"></div>
+    </div>
+
+    <div class="card p-3 hidden" id="gci-run" style="display:flex;align-items:center;gap:12px;contain:inline-size">
+      <span class="text-xs font-extrabold" style="white-space:nowrap;color:var(--brand-300)">10 GCI Terakhir</span>
+      <div class="bmt-view" style="flex:1;min-width:0;overflow:hidden"><div class="bmt-track" id="gci-track"></div></div>
     </div>
 
     <div id="zero-hint" class="hidden card p-3.5 text-[11px] text-slate-600 border-amber-200 bg-amber-50"></div>
@@ -3755,19 +3761,42 @@ if(aiVoiceSupported() && window.speechSynthesis.addEventListener){
 }
 
 /* ---------- Leaderboard BM / SPV / Sales (urut booking, lalu KPI) ---------- */
-var lbTab = 'BM';
+// Tanggal + jam dari kolom Tanggal GCI (jam disembunyikan kalau datanya cuma tanggal)
+function gciWaktu(t){
+  const d = new Date(t);
+  if(isNaN(d)) return String(t||'');
+  const jam = String(t).indexOf('T') > -1 && (d.getHours() || d.getMinutes())
+    ? ' '+String(d.getHours()).padStart(2,'0')+'.'+String(d.getMinutes()).padStart(2,'0') : '';
+  return rcvFmtDate(toYMD(d))+jam;
+}
+var lbTab = 'BM', lbItems = [], lbMonths = [], lbLabel = '';
+// Popup daftar booking per nama (tanpa nominal)
+function lbOpen(i){
+  const x = lbItems[i]; if(!x) return;
+  const users = new Set(x.users), months = new Set(lbMonths);
+  const nama = {}; saList().forEach(s=>{ nama[saNorm(s.username)] = s.nama || s.username; });
+  const list = gciData.filter(r=>users.has(saNorm(r.marketing)) && months.has(gciMonthKey(r.tanggal)) && classifyGciStatus(r)==='booking')
+    .sort((a,b)=>String(b.tanggal).localeCompare(String(a.tanggal)));
+  setKpiDetailHeader('Booking '+x.name, lbLabel+' \u00b7 '+list.length+' booking');
+  document.getElementById('kpi-detail-body').innerHTML = !list.length
+    ? '<p class="text-xs" style="color:var(--muted)">Belum ada booking di periode ini.</p>'
+    : list.map((r,n)=>'<div class="rounded-xl border p-3" style="border-color:var(--line)">'
+      + '<p class="text-sm font-bold">Booking '+(n+1)+'</p>'
+      + '<p class="text-xs mt-1">'+escapeHtml([r.project, r.blok?'Blok '+r.blok:'', r.type?'Tipe '+r.type:''].filter(Boolean).join(' \u00b7 ')||'-')+'</p>'
+      + '<p class="text-[11px] mt-1" style="color:var(--muted)">'+escapeHtml([gciWaktu(r.tanggal), r.status, lbTab==='Sales'?'':'Sales: '+(nama[saNorm(r.marketing)]||r.marketing)].filter(Boolean).join(' \u00b7 '))+'</p></div>').join('');
+  document.getElementById('kpi-detail-modal').classList.remove('hidden');
+}
 function lbSet(t){ lbTab = t; renderLeaderboard(); }
 function renderLeaderboard(){
   // Update terakhir = tanggal GCI paling baru di antara sales KCP MIND
   const mindUsers = new Set(saList().filter(s=>kcpNorm(s.kcp).indexOf('mind') > -1).map(s=>saNorm(s.username)));
   const last = (gciData||[]).reduce((max,r)=>{
     if(!mindUsers.has(saNorm(r.marketing)) || !r.tanggal) return max;
-    const d = toYMD(new Date(r.tanggal));
-    return d > max ? d : max;
+    return !max || new Date(r.tanggal) > new Date(max) ? r.tanggal : max;
   }, '');
   document.getElementById('lb-update').textContent = gciUpdatedAt
     ? 'Input GCI terakhir: '+new Date(gciUpdatedAt).toLocaleString('id-ID',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
-    : (last ? 'Data GCI sampai: '+rcvFmtDate(last) : '');
+    : (last ? 'GCI terakhir: '+gciWaktu(last) : '');
   const sub = document.getElementById('lb-sub'), list = document.getElementById('lb-list');
   document.getElementById('lb-tabs').innerHTML = ['BM','SPV','Sales'].map(t=>
     '<button type="button" class="lb-tab" aria-pressed="'+(lbTab===t)+'" onclick="lbSet(\''+t+'\')">'+t+'</button>').join('');
@@ -3780,7 +3809,7 @@ function renderLeaderboard(){
   if(!rows.length){ sub.textContent = 'Belum ada Sales Aktif dengan KCP MIND.'; list.innerHTML = ''; return; }
   let items;
   if(lbTab==='Sales'){
-    items = rows.map(r=>({ name:r.s.nama||r.s.username, kcp:r.s.kcp, booking:r.booking, leads:r.leads, target:r.target, kpi:r.kpiPct }));
+    items = rows.map(r=>({ users:[saNorm(r.s.username)], name:r.s.nama||r.s.username, kcp:r.s.kcp, booking:r.booking, leads:r.leads, target:r.target, kpi:r.kpiPct }));
   } else {
     const field = lbTab==='BM' ? 'bm' : 'mentor', groups = {};
     rows.forEach(r=>{
@@ -3796,7 +3825,7 @@ function renderLeaderboard(){
         const t = kcpBmTarget(g.rows, g.key, months);
         if(t.manual){ a.target = t.target; a.bookTgt = a.booking; kcpFinish(a); }
       }
-      return { name:g.name, kcp:Array.from(g.kcps).join(', '), sales:a.sales, booking:a.booking, leads:a.leads, target:a.target||null, kpi:a.kpi };
+      return { users:g.rows.map(r=>saNorm(r.s.username)), name:g.name, kcp:Array.from(g.kcps).join(', '), sales:a.sales, booking:a.booking, leads:a.leads, target:a.target||null, kpi:a.kpi };
     });
   }
   // Sementara: Target & KPI BM/SPV distrip karena datanya belum update. Hapus baris ini kalau sudah update.
@@ -3804,20 +3833,40 @@ function renderLeaderboard(){
   items.sort((a,b)=>b.booking-a.booking || (b.kpi==null?-1:b.kpi)-(a.kpi==null?-1:a.kpi) || String(a.name).localeCompare(String(b.name),'id'));
   sub.textContent = (n===1 ? gciMonthLabel(from) : 'Semua Bulan')+' \u00b7 '+items.length+' '+lbTab+' KCP MIND \u00b7 urut booking terbanyak';
   const team = lbTab!=='Sales';
+  lbItems = items; lbMonths = months; lbLabel = n===1 ? gciMonthLabel(from) : 'Semua Bulan';
+  const nameBtn = (x,i)=>'<button type="button" class="lb-link" onclick="lbOpen('+i+')" title="Lihat daftar booking">'+escapeHtml(x.name||'-')+'</button>';
   const head = ['#','Nama','KCP'].concat(team?['Sales']:[], ['Leads','Booking','Target','KPI']);
   const kpiTxt = x=>x.kpi==null?'-':'<b style="color:'+(x.kpi>=100?'var(--success)':'var(--danger)')+'">'+String(x.kpi).replace('.',',')+'%</b>';
   const podium = '<div class="lb-podium">' + items.slice(0,3).map((x,i)=>
     '<div class="lb-top lb-top'+(i+1)+'"><div class="lb-medal">'+['\ud83e\udd47','\ud83e\udd48','\ud83e\udd49'][i]+'</div>'
-    + '<div class="lb-name">'+escapeHtml(x.name||'-')+'</div><div class="lb-muted">'+escapeHtml(x.kcp||'-')+(team?' \u00b7 '+x.sales+' sales':'')+'</div>'
+    + '<div class="lb-name">'+nameBtn(x,i)+'</div><div class="lb-muted">'+escapeHtml(x.kcp||'-')+(team?' \u00b7 '+x.sales+' sales':'')+'</div>'
     + '<div class="lb-book">'+x.booking+'</div><div class="lb-muted">Booking</div>'
     + '<div class="lb-meta">Leads '+x.leads+' \u00b7 Target '+(x.target==null?'-':x.target)+' \u00b7 KPI '+kpiTxt(x)+'</div></div>').join('') + '</div>';
   const rest = items.length<4 ? '' : '<table class="w-full text-sm whitespace-nowrap text-left"><thead><tr style="color:var(--muted)">'+head.map(x=>'<th class="py-2 pr-3">'+x+'</th>').join('')+'</tr></thead><tbody>'
     + items.slice(3).map((x,i)=>'<tr class="border-t" style="border-color:var(--line)">'
-      + '<td class="py-2.5 pr-3 font-bold">'+(i+4)+'</td><td class="pr-3 font-bold">'+escapeHtml(x.name||'-')+'</td><td class="pr-3">'+escapeHtml(x.kcp||'-')+'</td>'
+      + '<td class="py-2.5 pr-3 font-bold">'+(i+4)+'</td><td class="pr-3 font-bold">'+nameBtn(x,i+3)+'</td><td class="pr-3">'+escapeHtml(x.kcp||'-')+'</td>'
       + (team?'<td class="pr-3">'+x.sales+'</td>':'')
       + '<td class="pr-3">'+x.leads+'</td><td class="pr-3 font-bold">'+x.booking+'</td><td class="pr-3">'+(x.target==null?'-':x.target)+'</td><td>'+kpiTxt(x)+'</td></tr>').join('')
     + '</tbody></table>';
   list.innerHTML = podium + rest;
+}
+
+/* ---------- Running text 10 GCI terakhir KCP MIND (tanpa nama konsumen & nominal) ---------- */
+var gciRunLast = '';
+function renderGciRun(){
+  const box = document.getElementById('gci-run'), tr = document.getElementById('gci-track');
+  const nama = {};
+  saList().forEach(s=>{ if(kcpNorm(s.kcp).indexOf('mind') > -1) nama[saNorm(s.username)] = s.nama || s.username; });
+  const list = gciData.filter(r=>r.tanggal && nama[saNorm(r.marketing)])
+    .sort((a,b)=>new Date(b.tanggal)-new Date(a.tanggal)).slice(0,10);
+  box.classList.toggle('hidden', !list.length);
+  box.style.display = list.length ? 'flex' : 'none';
+  const items = list.map(r=>'<span style="white-space:nowrap;padding-right:48px;font-size:13px"><b>'+escapeHtml(nama[saNorm(r.marketing)])+'</b> \u00b7 '
+    + escapeHtml([classifyGciStatus(r)==='booking'?'Booking':'Leads', r.project, r.blok?'Blok '+r.blok:'', gciWaktu(r.tanggal)].filter(Boolean).join(' \u00b7 '))+'</span>').join('');
+  if(items === gciRunLast) return;   // jangan ulang animasi kalau isinya sama
+  gciRunLast = items;
+  tr.innerHTML = '<div class="bmt-group" style="display:flex">'+items+'</div><div class="bmt-group" style="display:flex" aria-hidden="true">'+items+'</div>';
+  tr.style.setProperty('--bmt-dur', Math.max(30, list.length*7)+'s');
 }
 
 function renderAll(){
@@ -3837,6 +3886,7 @@ function renderAll(){
   try{ renderRecruitmentViewer(); }catch(e){ console.warn(e); }
   try{ renderGenbaViewer(); }catch(e){ console.warn(e); }
   try{ renderLeaderboard(); }catch(e){ console.warn(e); }
+  try{ renderGciRun(); }catch(e){ console.warn(e); }
 }
 
 /* ---------- Skor KPI bulan sebelumnya (historis) ---------- */
