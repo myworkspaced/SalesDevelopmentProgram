@@ -1708,6 +1708,7 @@ header{ position:relative; }
             <p id="kcp-empty" class="text-sm text-center text-slate-400 py-8 hidden">Belum ada data Sales Aktif. Impor dulu daftar sales di menu Sales Aktif.</p>
           </div>
         </div>
+        <div id="kcp-area-booking" class="hidden card p-5"></div>
         <div class="card p-5" id="sp3k-panel"></div>
       </div>
 
@@ -15129,6 +15130,50 @@ function importSp3kExcel(event){
   };
   reader.readAsArrayBuffer(file);
 }
+/* ===================== BOOKING PER AREA PROJECT KCP =====================
+   Area KCP = project di Sales Aktif (pemiliknya KCP dengan sales terbanyak di project itu) + KCP_AREA_TAMBAHAN.
+   Booking dibaca dari Project pada data GCI (Pencapaian Bulanan), bukan project tempat sales terdaftar. */
+const KCP_AREA_TAMBAHAN = { mind:['RN Pejambon','RN Caracas','TL Cempaka 2','Trusmiland 5','Trusmiland Caracas','Trusmiland Pamengkang'] };
+function kcpProjKey(p){ return saNorm(p).replace(/^rn\s+/,'').replace(/\s+/g,' '); }
+function renderKcpAreaBooking(rg){
+  const root = document.getElementById('kcp-area-booking'); if(!root) return;
+  const kcpOf = {}, names = {}, votes = {}, owner = {}, label = {};
+  saList().forEach(s=>{
+    const nm = String(s.kcp||'').trim(); if(!nm) return;
+    const k = saNorm(nm); names[k] = nm; kcpOf[saNorm(s.username)] = k;
+    const pk = kcpProjKey(s.project); if(!pk) return;
+    label[pk] = label[pk] || String(s.project).trim();
+    (votes[pk] = votes[pk] || {})[k] = ((votes[pk]||{})[k]||0) + 1;
+  });
+  Object.keys(votes).forEach(pk=>{ owner[pk] = Object.keys(votes[pk]).sort((a,b)=>votes[pk][b]-votes[pk][a])[0]; });
+  Object.keys(KCP_AREA_TAMBAHAN).forEach(k=>{ if(names[k]) KCP_AREA_TAMBAHAN[k].forEach(p=>{ const pk = kcpProjKey(p); owner[pk] = k; label[pk] = label[pk] || p; }); });
+  const G = {};
+  Object.keys(names).forEach(k=>{ G[k] = { name:names[k], area:{}, luar:{}, lain:0 }; });
+  Object.keys(owner).forEach(pk=>{ G[owner[pk]].area[pk] = { name:label[pk], n:0, nom:0 }; });
+  const months = new Set(rg.months);
+  gciData.forEach(r=>{
+    if(!months.has(gciMonthKey(r.tanggal)) || classifyGciStatus(r)!=='booking') return;
+    const seller = kcpOf[saNorm(r.marketing)], raw = String(r.project||'').trim() || '(Tanpa Project)', pk = kcpProjKey(raw), own = owner[pk];
+    if(own && own!==seller) G[own].lain++;
+    if(!seller) return;
+    const box = own===seller ? G[seller].area : G[seller].luar;
+    const x = box[pk] || (box[pk] = { name:label[pk]||raw, n:0, nom:0 });
+    x.n++; x.nom += Number(r.nominalBookingSpr)||0;
+  });
+  const sum = (o,f)=>Object.values(o).reduce((t,x)=>t+x[f],0);
+  const table = (title, o)=>{
+    const rows = Object.values(o).sort((a,b)=>b.n-a.n || a.name.localeCompare(b.name,'id'));
+    return `<div class="overflow-x-auto"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-400 border-b" style="border-color:var(--line)"><th class="py-2 pr-3 font-bold">${title}</th><th class="py-2 pr-3 font-bold text-center">Booking</th><th class="py-2 font-bold text-right">Nominal</th></tr></thead><tbody>`
+      + (rows.map(x=>`<tr class="border-b" style="border-color:var(--line)"><td class="py-1.5 pr-3">${escapeHtml(x.name)}</td><td class="py-1.5 pr-3 text-center mono font-bold">${x.n}</td><td class="py-1.5 text-right mono whitespace-nowrap">${x.n?formatRupiah(x.nom):'-'}</td></tr>`).join('')
+      || '<tr><td colspan="3" class="py-3 text-center text-slate-400">Tidak ada</td></tr>') + '</tbody></table></div>';
+  };
+  const list = Object.values(G).map(g=>Object.assign(g,{ a:sum(g.area,'n'), l:sum(g.luar,'n') })).sort((x,y)=>(y.a+y.l)-(x.a+x.l));
+  root.classList.toggle('hidden', !list.length || !rg.months.length);
+  root.innerHTML = `<p class="text-sm font-bold">Booking per area project</p><p class="text-xs text-slate-400 mb-2">Periode ${escapeHtml(rg.label||'-')}. Project dibaca dari data booking; hanya sales yang ada di Sales Aktif.</p>`
+    + list.map(g=>`<div class="border-t pt-3 mt-3" style="border-color:var(--line)"><p class="text-sm font-bold">KCP ${escapeHtml(g.name)}: ${g.a+g.l} booking</p>
+      <p class="text-xs text-slate-500 mb-2">${g.a} di area sendiri (${formatRupiah(sum(g.area,'nom'))}), ${g.l} di luar area (${formatRupiah(sum(g.luar,'nom'))})${g.lain?`. Di area ini juga ada ${g.lain} booking oleh sales di luar KCP ${escapeHtml(g.name)}, tidak ikut dihitung.`:''}</p>
+      <div class="grid lg:grid-cols-2 gap-5">${table('Project area KCP', g.area)}${table('Project di luar area', g.luar)}</div></div>`).join('');
+}
 function renderPencapaianKcp(){
   const body = document.getElementById('kcp-table-body');
   if(!body) return;
@@ -15220,6 +15265,7 @@ function renderPencapaianKcp(){
     html += rowHtml('TOTAL', tot, { cls:'font-bold', bmCount:Object.keys(all.reduce((o,r)=>{ o[saNorm(r.s.bm)||'-']=1; return o; },{})).length });
   }
   body.innerHTML = html;
+  try{ renderKcpAreaBooking(rg); }catch(e){ console.warn(e); }
 
   // KPI cards
   const tot = kcpAgg(all);
