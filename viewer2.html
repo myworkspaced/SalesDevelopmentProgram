@@ -803,7 +803,7 @@ a:focus:not(:focus-visible), button:focus:not(:focus-visible), [onclick]:focus:n
 </style>
 <style>
 /* Tampilan khusus leaderboard */
-main > :not(.viewer-hero):not(#lb-card):not(#gci-run), .profile-panel, .upd-wrap,
+main > :not(.viewer-hero):not(#lb-card):not(#kcp-mind-area):not(#gci-run), .profile-panel, .upd-wrap,
 .viewer-hero .kpi-gauge-wrap, .viewer-hero .ml-auto > div:first-child{ display:none !important; }
 /* Kartu leaderboard & ticker: transisi halus saat hover */
 #lb-card, #gci-run{ transition:border-color .3s ease, box-shadow .3s ease, transform .3s cubic-bezier(.22,1,.36,1); }
@@ -1059,6 +1059,8 @@ main > :not(.viewer-hero):not(#lb-card):not(#gci-run), .profile-panel, .upd-wrap
       <div id="lb-tabs" class="flex gap-2 mb-3"></div>
       <div id="lb-list" style="overflow-x:auto"></div>
     </div>
+
+    <div class="card p-5 hidden" id="kcp-mind-area"></div>
 
     <div class="card p-3 hidden" id="gci-run" style="display:flex;align-items:center;gap:12px;contain:inline-size">
       <span class="text-xs font-extrabold" style="white-space:nowrap;color:var(--brand-300)">10 GCI Terakhir</span>
@@ -2962,7 +2964,49 @@ function kcpMindBuild(){
   const label = (monthKey ? gciMonthLabel(monthKey) : 'Semua Bulan') + (selectedWeek ? ' · Week '+selectedWeek : '');
   return { total:total, bmList:bmList, label:label, hasSales:mind.length>0 };
 }
+/* Booking per area project, khusus KCP MIND. Area = daftar tetap + project yang mayoritas sales-nya MIND di Sales Aktif. */
+const KCP_MIND_AREA = ['RN Pejambon','RN Caracas','TL Cempaka 2','Trusmiland 5','Trusmiland Caracas','Trusmiland Pamengkang'];
+function kcpProjKey(p){ return kcpNorm(p).replace(/^rn\s+/,'').replace(/\s+/g,' '); }
+function renderKcpMindArea(){
+  const root = document.getElementById('kcp-mind-area'); if(!root) return;
+  const list = (state && Array.isArray(state.salesAktif)) ? state.salesAktif : [];
+  const users = {}, votes = {}, label = {}, area = {}, luar = {};
+  list.forEach(function(s){
+    const mind = kcpNorm(s.kcp).indexOf('mind') > -1;
+    if(mind) users[kcpNorm(s.username)] = 1;
+    const pk = kcpProjKey(s.project); if(!pk || !String(s.kcp||'').trim()) return;
+    label[pk] = label[pk] || String(s.project).trim();
+    const v = votes[pk] || (votes[pk] = {}), k = mind ? 'mind' : kcpNorm(s.kcp);
+    v[k] = (v[k]||0) + 1;
+  });
+  const add = function(o,pk,name){ return o[pk] || (o[pk] = { name:name, n:0, nom:0 }); };
+  KCP_MIND_AREA.forEach(function(p){ add(area, kcpProjKey(p), p); });
+  Object.keys(votes).forEach(function(pk){
+    const v = votes[pk], top = Object.keys(v).sort(function(a,b){ return v[b]-v[a]; })[0];
+    if(top==='mind') add(area, pk, label[pk]);
+  });
+  const monthKey = dashboardGciMonthKey();
+  (gciData||[]).forEach(function(r){
+    if(monthKey && gciMonthKey(r.tanggal) !== monthKey) return;
+    if(selectedWeek && weekFromDateStr(r.tanggal) !== selectedWeek) return;
+    if(!users[kcpNorm(r.marketing)] || classifyGciStatus(r)!=='booking') return;
+    const name = String(r.project||'').trim() || '(Tanpa Project)', pk = kcpProjKey(name);
+    const x = area[pk] || add(luar, pk, label[pk]||name);
+    x.n++; x.nom += Number(r.nominalBookingSpr)||0;
+  });
+  const sum = function(o,f){ return Object.keys(o).reduce(function(t,k){ return t+o[k][f]; },0); };
+  const table = function(title,o){
+    const rows = Object.keys(o).map(function(k){ return o[k]; }).sort(function(a,b){ return b.n-a.n || a.name.localeCompare(b.name,'id'); });
+    return '<div><p class="text-xs font-bold mb-1">'+title+': '+sum(o,'n')+' booking</p><table class="w-full text-[11px]"><tbody>'
+      + (rows.map(function(x){ return '<tr class="border-b" style="border-color:var(--line)"><td class="py-1.5 pr-3">'+escapeHtml(x.name)+'</td><td class="py-1.5 pr-3 text-right font-extrabold" style="color:'+(x.n?'var(--success)':'var(--muted)')+'">'+x.n+'</td></tr>'; }).join('')
+      || '<tr><td class="py-2" style="color:var(--muted)">Belum ada booking</td></tr>') + '</tbody></table></div>';
+  };
+  root.classList.toggle('hidden', !Object.keys(users).length);
+  root.innerHTML = '<p class="text-[10px] font-bold uppercase tracking-wide mb-3" style="color:var(--muted)">Booking per area project KCP MIND · '+(sum(area,'n')+sum(luar,'n'))+' booking</p>'
+    + '<div class="grid lg:grid-cols-2 gap-5">' + table('Area KCP MIND',area) + table('Di luar area',luar) + '</div>';
+}
 function renderKcpMind(){
+  try{ renderKcpMindArea(); }catch(e){ console.warn(e); }
   const c = kcpMindCache = kcpMindBuild();
   const sub = document.getElementById('kcp-mind-sub'), st = document.getElementById('kcp-mind-stats');
   if(!sub || !st) return;
